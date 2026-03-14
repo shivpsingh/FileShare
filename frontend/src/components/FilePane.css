@@ -112,6 +112,46 @@
   letter-spacing: 0.5px;
 }
 
+.file-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.2s;
+}
+
+.file-table th.sortable:hover {
+  background: var(--hover);
+}
+
+.file-table th.sortable:active {
+  background: var(--selected);
+}
+
+.file-table th .th-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.file-table th .th-content svg {
+  flex-shrink: 0;
+  transition: color 0.2s, opacity 0.2s;
+}
+
+.file-table th .th-content .sort-icon-active {
+  color: var(--primary);
+  opacity: 1;
+}
+
+.file-table th .th-content .sort-icon-inactive {
+  color: var(--text-secondary);
+  opacity: 0.3;
+}
+
+.file-table th.sortable:hover .sort-icon-inactive {
+  opacity: 0.6;
+}
+
 .file-table td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
@@ -147,6 +187,11 @@
   color: var(--text-secondary);
   font-size: 12px;
   text-transform: uppercase;
+}
+
+.file-modified {
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 
 .spinning {

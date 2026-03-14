@@ -212,14 +212,154 @@ def get_file_type(path: Path) -> str:
         str: File type description.
     """
     if path.is_dir():
-        return "folder"
+        return "Folder"
 
+    # Get MIME type and extension
     mime_type, _ = mimetypes.guess_type(str(path))
-    if mime_type:
-        return mime_type.split("/")[0]
+    ext = path.suffix[1:].lower() if path.suffix else ""
 
-    ext = path.suffix[1:].lower() if path.suffix else "file"
-    return ext if ext else "file"
+    # Map common file types to readable names
+    type_map = {
+        # Documents
+        "pdf": "PDF Document",
+        "doc": "Word Document",
+        "docx": "Word Document",
+        "xls": "Excel Spreadsheet",
+        "xlsx": "Excel Spreadsheet",
+        "ppt": "PowerPoint Presentation",
+        "pptx": "PowerPoint Presentation",
+        "txt": "Text File",
+        "rtf": "Rich Text File",
+        "odt": "OpenDocument Text",
+        "ods": "OpenDocument Spreadsheet",
+        
+        # Images
+        "jpg": "JPEG Image",
+        "jpeg": "JPEG Image",
+        "png": "PNG Image",
+        "gif": "GIF Image",
+        "bmp": "Bitmap Image",
+        "svg": "SVG Image",
+        "ico": "Icon File",
+        "webp": "WebP Image",
+        "tiff": "TIFF Image",
+        "tif": "TIFF Image",
+        
+        # Videos
+        "mp4": "MP4 Video",
+        "avi": "AVI Video",
+        "mov": "QuickTime Video",
+        "mkv": "MKV Video",
+        "wmv": "Windows Media Video",
+        "flv": "Flash Video",
+        "webm": "WebM Video",
+        "m4v": "MPEG-4 Video",
+        
+        # Audio
+        "mp3": "MP3 Audio",
+        "wav": "WAV Audio",
+        "flac": "FLAC Audio",
+        "aac": "AAC Audio",
+        "ogg": "Ogg Audio",
+        "wma": "Windows Media Audio",
+        "m4a": "MPEG-4 Audio",
+        
+        # Archives
+        "zip": "ZIP Archive",
+        "rar": "RAR Archive",
+        "7z": "7-Zip Archive",
+        "tar": "TAR Archive",
+        "gz": "GZ Archive",
+        "bz2": "BZ2 Archive",
+        "xz": "XZ Archive",
+        
+        # Code
+        "py": "Python File",
+        "js": "JavaScript File",
+        "jsx": "React JSX File",
+        "ts": "TypeScript File",
+        "tsx": "React TSX File",
+        "java": "Java File",
+        "c": "C Source File",
+        "cpp": "C++ Source File",
+        "h": "C Header File",
+        "hpp": "C++ Header File",
+        "cs": "C# File",
+        "php": "PHP File",
+        "rb": "Ruby File",
+        "go": "Go File",
+        "rs": "Rust File",
+        "swift": "Swift File",
+        "kt": "Kotlin File",
+        
+        # Web
+        "html": "HTML File",
+        "htm": "HTML File",
+        "css": "CSS File",
+        "scss": "SCSS File",
+        "sass": "Sass File",
+        "less": "Less File",
+        "json": "JSON File",
+        "xml": "XML File",
+        "yaml": "YAML File",
+        "yml": "YAML File",
+        
+        # Fonts
+        "ttf": "TrueType Font",
+        "otf": "OpenType Font",
+        "woff": "WOFF Font",
+        "woff2": "WOFF2 Font",
+        
+        # Other
+        "md": "Markdown File",
+        "log": "Log File",
+        "sql": "SQL File",
+        "db": "Database File",
+        "sqlite": "SQLite Database",
+        "csv": "CSV File",
+        "tsv": "TSV File",
+        "ini": "INI Configuration",
+        "cfg": "Configuration File",
+        "conf": "Configuration File",
+        "sh": "Shell Script",
+        "bat": "Batch Script",
+        "exe": "Executable File",
+        "dll": "DLL Library",
+        "iso": "ISO Disk Image",
+        "dmg": "DMG Disk Image",
+    }
+
+    # Check extension-based type first
+    if ext in type_map:
+        return type_map[ext]
+
+    # Fallback to MIME type categories
+    if mime_type:
+        main_type = mime_type.split("/")[0]
+        if main_type == "image":
+            return "Image File"
+        elif main_type == "video":
+            return "Video File"
+        elif main_type == "audio":
+            return "Audio File"
+        elif main_type == "text":
+            return "Text File"
+        elif main_type == "application":
+            sub_type = mime_type.split("/")[1]
+            if "pdf" in sub_type:
+                return "PDF Document"
+            elif "zip" in sub_type or "compressed" in sub_type:
+                return "Archive File"
+            elif "json" in sub_type:
+                return "JSON File"
+            elif "xml" in sub_type:
+                return "XML File"
+            return "Application File"
+
+    # Final fallback - show extension or generic file
+    if ext:
+        return f"{ext.upper()} File"
+    return "File"
 
 
 def get_file_info(path: Path) -> dict:

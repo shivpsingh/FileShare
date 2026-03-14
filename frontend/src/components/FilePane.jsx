@@ -20,6 +20,8 @@ import {
   Copy,
   Eye,
   EyeOff,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { api } from '../services/api';
 import './FilePane.css';
@@ -58,6 +60,8 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
   const [renameItem, setRenameItem] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [showHidden, setShowHidden] = useState(false);
+  const [sortBy, setSortBy] = useState('name');
+  const [sortOrder, setSortOrder] = useState('asc');
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -184,6 +188,24 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
     window.open(url, '_blank');
   };
 
+  const handleDownloadSelected = () => {
+    if (selected.size === 0) return;
+    
+    // Get selected files (not folders)
+    const selectedFiles = files.filter(f => selected.has(f.name) && !f.is_dir);
+    
+    // Download each file
+    selectedFiles.forEach(file => {
+      handleDownload(file);
+    });
+  };
+
+  // Check if any selected items are downloadable (files only)
+  const hasDownloadableSelection = () => {
+    if (selected.size === 0) return false;
+    return files.some(f => selected.has(f.name) && !f.is_dir);
+  };
+
   const handleRename = async (newName) => {
     if (!newName.trim() || !renameItem) return;
     
@@ -272,8 +294,95 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
     return FILE_ICONS.default;
   };
 
+  const formatDate = (timestamp) => {
+    if (!timestamp) return '--';
+    const date = new Date(timestamp * 1000); // Convert Unix timestamp to milliseconds
+    const now = new Date();
+    const diffMs = now - date;
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    // If today, show time
+    if (diffDays === 0) {
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    // If within a week, show day and time
+    else if (diffDays < 7) {
+      return date.toLocaleDateString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+    // If this year, show month and day
+    else if (date.getFullYear() === now.getFullYear()) {
+      return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    }
+    // Otherwise show full date
+    else {
+      return date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+  };
+
+  const handleSort = (column) => {
+    if (sortBy === column) {
+      // Toggle sort order if clicking the same column
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      // Set new column and default to ascending
+      setSortBy(column);
+      setSortOrder('asc');
+    }
+  };
+
+  const getSortIcon = (column) => {
+    const isActive = sortBy === column;
+    const iconClass = isActive ? 'sort-icon-active' : 'sort-icon-inactive';
+    
+    if (isActive) {
+      return sortOrder === 'asc' ? 
+        <ArrowUp size={14} className={iconClass} /> : 
+        <ArrowDown size={14} className={iconClass} />;
+    }
+    
+    // Show inactive up arrow for non-active columns
+    return <ArrowUp size={14} className={iconClass} />;
+  };
+
   // Backend handles filtering, so use files directly
   const visibleFiles = files;
+
+  // Sort files based on current sort column and order
+  const sortedFiles = [...visibleFiles].sort((a, b) => {
+    let aVal, bVal;
+
+    // Always keep folders at the top when sorting by name
+    if (sortBy === 'name') {
+      if (a.is_dir !== b.is_dir) {
+        return a.is_dir ? -1 : 1;
+      }
+    }
+
+    switch (sortBy) {
+      case 'name':
+        aVal = a.name.toLowerCase();
+        bVal = b.name.toLowerCase();
+        break;
+      case 'type':
+        aVal = a.type.toLowerCase();
+        bVal = b.type.toLowerCase();
+        break;
+      case 'size':
+        aVal = a.size || 0;
+        bVal = b.size || 0;
+        break;
+      case 'modified':
+        aVal = a.modified || 0;
+        bVal = b.modified || 0;
+        break;
+      default:
+        return 0;
+    }
+
+    if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1;
+    if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1;
+    return 0;
+  });
 
   // Update actions in header when dependencies change
   useEffect(() => {
@@ -315,6 +424,14 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
             {showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
           </button>
         )}
+        <button
+          className="btn btn-header"
+          onClick={handleDownloadSelected}
+          disabled={loading || !hasDownloadableSelection()}
+          title={hasDownloadableSelection() ? `Download ${files.filter(f => selected.has(f.name) && !f.is_dir).length} file(s)` : 'Select files to download'}
+        >
+          <Download size={16} />
+        </button>
         {config.allow_rename && selected.size === 1 && (
           <button
             className="btn btn-header"
@@ -457,14 +574,34 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
                     }}
                   />
                 </th>
-                <th>Name</th>
-                <th style={{ width: '100px' }}>Type</th>
-                <th style={{ width: '100px' }}>Size</th>
-                <th style={{ width: '80px' }}>Actions</th>
+                <th className="sortable" onClick={() => handleSort('name')}>
+                  <div className="th-content">
+                    <span>Name</span>
+                    {getSortIcon('name')}
+                  </div>
+                </th>
+                <th className="sortable" style={{ width: '140px' }} onClick={() => handleSort('type')}>
+                  <div className="th-content">
+                    <span>Type</span>
+                    {getSortIcon('type')}
+                  </div>
+                </th>
+                <th className="sortable" style={{ width: '100px' }} onClick={() => handleSort('size')}>
+                  <div className="th-content">
+                    <span>Size</span>
+                    {getSortIcon('size')}
+                  </div>
+                </th>
+                <th className="sortable" style={{ width: '180px' }} onClick={() => handleSort('modified')}>
+                  <div className="th-content">
+                    <span>Last Modified</span>
+                    {getSortIcon('modified')}
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody>
-              {visibleFiles.map((file) => {
+              {sortedFiles.map((file) => {
                 const IconComponent = getFileIcon(file);
                 return (
                   <tr
@@ -487,17 +624,7 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
                     </td>
                     <td className="file-type">{file.type}</td>
                     <td>{file.size_h}</td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      {!file.is_dir && (
-                        <button
-                          className="btn btn-sm"
-                          onClick={() => handleDownload(file)}
-                          title="Download"
-                        >
-                          <Download size={14} />
-                        </button>
-                      )}
-                    </td>
+                    <td className="file-modified">{formatDate(file.modified)}</td>
                   </tr>
                 );
               })}
