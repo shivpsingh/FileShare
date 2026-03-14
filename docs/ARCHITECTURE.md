@@ -46,7 +46,7 @@ Components:
 ├── App.jsx           - Main container
 ├── Header.jsx        - Top branding bar
 ├── Toolbar.jsx       - Global actions
-└── FilePane.jsx      - Dual-pane file explorer
+└── FilePane.jsx      - File explorer component
 ```
 
 ### Backend (API Layer)

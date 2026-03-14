@@ -39,7 +39,7 @@ ALLOW_DELETE = os.environ.get("ALLOW_DELETE", "1") == "1"
 ALLOW_RENAME = os.environ.get("ALLOW_RENAME", "0") == "1"
 ALLOW_MOVE = os.environ.get("ALLOW_MOVE", "0") == "1"
 ALLOW_COPY = os.environ.get("ALLOW_COPY", "0") == "1"
-ALLOW_SHOW_HIDDEN = os.environ.get("ALLOW_SHOW_HIDDEN", "0") == "1"
+ALLOW_SHOW_HIDDEN = os.environ.get("ALLOW_SHOW_HIDDEN", "1") == "1"
 TOKEN = os.environ.get("FILESHARE_TOKEN", "")
 PORT = int(os.environ.get("PORT", "5001"))
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
@@ -148,9 +148,9 @@ def is_path_restricted(path: Path) -> bool:
     """
     if not RESTRICTED_DIRS:
         return False
-    
+
     resolved_path = path.resolve()
-    
+
     for restricted_dir in RESTRICTED_DIRS:
         try:
             # Check if path is the restricted dir itself or a subdirectory
@@ -159,7 +159,7 @@ def is_path_restricted(path: Path) -> bool:
         except ValueError:
             # path is not under this restricted directory
             continue
-    
+
     return False
 
 
@@ -245,11 +245,12 @@ def get_file_info(path: Path) -> dict:
     }
 
 
-def list_directory(dir_path: Path) -> list:
+def list_directory(dir_path: Path, show_hidden: bool = False) -> list:
     """List all files and folders in a directory.
 
     Args:
         dir_path: Path to directory to list.
+        show_hidden: Whether to include hidden files/directories.
 
     Returns:
         list: List of file information dictionaries.
@@ -260,8 +261,8 @@ def list_directory(dir_path: Path) -> list:
         for p in sorted(
             dir_path.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())
         ):
-            # Filter hidden files if not allowed
-            if not ALLOW_SHOW_HIDDEN and p.name.startswith('.'):
+            # Filter hidden files based on parameter
+            if not show_hidden and p.name.startswith("."):
                 continue
             # Filter restricted directories from listing
             if is_path_restricted(p):
@@ -303,6 +304,7 @@ def health_check():
 def list_files():
     """List files and folders in a directory."""
     subpath = request.args.get("path", "").strip()
+    show_hidden = request.args.get("show_hidden", "false").lower() == "true"
     dir_path = safe_path(subpath)
 
     if not dir_path.exists():
@@ -311,7 +313,7 @@ def list_files():
     if not dir_path.is_dir():
         return jsonify({"error": "Not a directory"}), 400
 
-    files = list_directory(dir_path)
+    files = list_directory(dir_path, show_hidden=show_hidden)
 
     return jsonify(
         {
@@ -430,12 +432,17 @@ def delete_items():
     for item_path in items:
         try:
             full_path = safe_path(item_path)
-            
+
             # Check if path is in a restricted directory
             if is_path_restricted(full_path):
-                errors.append({"path": item_path, "error": "Cannot delete items in restricted directory"})
+                errors.append(
+                    {
+                        "path": item_path,
+                        "error": "Cannot delete items in restricted directory",
+                    }
+                )
                 continue
-            
+
             if full_path.exists():
                 if full_path.is_file():
                     full_path.unlink()
@@ -527,27 +534,38 @@ def move_items():
 
             # Check if source is in a restricted directory
             if is_path_restricted(source):
-                errors.append({"path": item_path, "error": "Cannot move items from restricted directory"})
+                errors.append(
+                    {
+                        "path": item_path,
+                        "error": "Cannot move items from restricted directory",
+                    }
+                )
                 continue
 
             # Prevent moving to a subdirectory of itself
             try:
                 destination_dir.relative_to(source)
-                errors.append({"path": item_path, "error": "Cannot move to subdirectory of itself"})
+                errors.append(
+                    {
+                        "path": item_path,
+                        "error": "Cannot move to subdirectory of itself",
+                    }
+                )
                 continue
             except ValueError:
                 pass  # Not a subdirectory, OK to proceed
 
             dest = destination_dir / source.name
             if dest.exists():
-                errors.append({"path": item_path, "error": "Item already exists in destination"})
+                errors.append(
+                    {"path": item_path, "error": "Item already exists in destination"}
+                )
                 continue
 
             shutil.move(str(source), str(dest))
-            moved.append({
-                "old_path": item_path,
-                "new_path": str(dest.relative_to(SHARE_DIR))
-            })
+            moved.append(
+                {"old_path": item_path, "new_path": str(dest.relative_to(SHARE_DIR))}
+            )
         except Exception as e:
             errors.append({"path": item_path, "error": str(e)})
 
@@ -593,11 +611,16 @@ def copy_items():
 
             # Check if source is in a restricted directory
             if is_path_restricted(source):
-                errors.append({"path": item_path, "error": "Cannot copy items from restricted directory"})
+                errors.append(
+                    {
+                        "path": item_path,
+                        "error": "Cannot copy items from restricted directory",
+                    }
+                )
                 continue
 
             dest = destination_dir / source.name
-            
+
             # Handle duplicate names
             if dest.exists():
                 stem = source.stem if source.is_file() else source.name
@@ -618,10 +641,9 @@ def copy_items():
             else:
                 shutil.copytree(str(source), str(dest))
 
-            copied.append({
-                "old_path": item_path,
-                "new_path": str(dest.relative_to(SHARE_DIR))
-            })
+            copied.append(
+                {"old_path": item_path, "new_path": str(dest.relative_to(SHARE_DIR))}
+            )
         except Exception as e:
             errors.append({"path": item_path, "error": str(e)})
 

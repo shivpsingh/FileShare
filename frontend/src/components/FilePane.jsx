@@ -39,15 +39,13 @@ const FILE_ICONS = {
  * FilePane component for displaying and managing files.
  * 
  * @param {Object} props
- * @param {string} props.title - Pane title
- * @param {string} props.side - Side identifier ('left' or 'right')
  * @param {string} props.currentPath - Current directory path
  * @param {Function} props.onPathChange - Callback when path changes
  * @param {Object} props.config - Backend configuration
  * @param {string} props.token - Authentication token
- * @param {boolean} props.isLocal - Whether this is the local file pane
+ * @param {Function} props.onRenderActions - Callback to render action buttons
  */
-function FilePane({ title, side, currentPath, onPathChange, config, token, isLocal }) {
+function FilePane({ currentPath, onPathChange, config, token, onRenderActions }) {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -59,24 +57,20 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
   const [showCopyModal, setShowCopyModal] = useState(false);
   const [renameItem, setRenameItem] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(null);
-  const [showHidden, setShowHidden] = useState(true);
+  const [showHidden, setShowHidden] = useState(false);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
-    if (!isLocal) {
-      loadFiles();
-    }
+    loadFiles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPath, isLocal]);
+  }, [currentPath, showHidden]);
 
   const loadFiles = async () => {
-    if (isLocal) return; // Local file browsing uses browser APIs
-    
     setLoading(true);
     setError(null);
     
     try {
-      const data = await api.listFiles(currentPath);
+      const data = await api.listFiles(currentPath, showHidden);
       setFiles(data.files || []);
     } catch (err) {
       setError(err.message);
@@ -111,10 +105,6 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
 
   const handleUpload = async (files) => {
     if (!files || files.length === 0) return;
-    if (isLocal) {
-      alert('Local pane is for browsing only. Upload to remote pane.');
-      return;
-    }
 
     setLoading(true);
     const fileArray = Array.from(files);
@@ -282,20 +272,103 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
     return FILE_ICONS.default;
   };
 
-  // Filter files based on showHidden toggle
-  const visibleFiles = showHidden 
-    ? files 
-    : files.filter(file => !file.name.startsWith('.'));
+  // Backend handles filtering, so use files directly
+  const visibleFiles = files;
+
+  // Update actions in header when dependencies change
+  useEffect(() => {
+    if (!onRenderActions) return;
+    
+    const actions = (
+      <>
+        <button
+          className="btn btn-header"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={loading}
+          title="Upload files"
+        >
+          <Upload size={16} />
+        </button>
+        <button
+          className="btn btn-header"
+          onClick={() => setShowNewFolder(true)}
+          disabled={loading}
+          title="Create new folder"
+        >
+          <FolderPlus size={16} />
+        </button>
+        <button
+          className="btn btn-header"
+          onClick={loadFiles}
+          disabled={loading}
+          title="Refresh"
+        >
+          <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+        </button>
+        {config.allow_show_hidden && (
+          <button
+            className={`btn btn-header ${showHidden ? 'btn-active' : ''}`}
+            onClick={() => setShowHidden(!showHidden)}
+            disabled={loading}
+            title={showHidden ? 'Hide hidden files' : 'Show hidden files'}
+          >
+            {showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
+          </button>
+        )}
+        {config.allow_rename && selected.size === 1 && (
+          <button
+            className="btn btn-header"
+            onClick={() => {
+              const fileName = Array.from(selected)[0];
+              const file = files.find(f => f.name === fileName);
+              setRenameItem(file);
+              setShowRenameModal(true);
+            }}
+            disabled={loading}
+            title="Rename selected item"
+          >
+            <Edit2 size={16} />
+          </button>
+        )}
+        {config.allow_move && selected.size > 0 && (
+          <button
+            className="btn btn-header"
+            onClick={() => setShowMoveModal(true)}
+            disabled={loading}
+            title={`Move ${selected.size} item(s)`}
+          >
+            <Move size={16} />
+          </button>
+        )}
+        {config.allow_copy && selected.size > 0 && (
+          <button
+            className="btn btn-header"
+            onClick={() => setShowCopyModal(true)}
+            disabled={loading}
+            title={`Copy ${selected.size} item(s)`}
+          >
+            <Copy size={16} />
+          </button>
+        )}
+        {config.allow_delete && selected.size > 0 && (
+          <button
+            className="btn btn-header btn-danger"
+            onClick={handleDelete}
+            disabled={loading}
+            title={`Delete ${selected.size} item(s)`}
+          >
+            <Trash2 size={16} />
+          </button>
+        )}
+      </>
+    );
+    
+    onRenderActions(actions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, selected.size, showHidden, config.allow_show_hidden, config.allow_rename, config.allow_move, config.allow_copy, config.allow_delete]);
 
   return (
-    <div className={`file-pane ${side}`}>
-      <div className="pane-header">
-        <h3>{title}</h3>
-        {isLocal && (
-          <span className="local-badge">Browser Only</span>
-        )}
-      </div>
-
+    <div className="file-pane">
       <div className="breadcrumb">
         {getBreadcrumbs().map((crumb, index) => (
           <React.Fragment key={crumb.path}>
@@ -303,6 +376,7 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
             <button
               className="breadcrumb-item"
               onClick={() => handleNavigate(crumb.path)}
+              title={index === 0 ? config.share_dir : crumb.name}
             >
               {index === 0 && <Home size={14} />}
               {crumb.name}
@@ -311,91 +385,7 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
         ))}
       </div>
 
-      {!isLocal && (
-        <div className="pane-toolbar">
-          <button
-            className="btn btn-sm"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={loading}
-          >
-            <Upload size={16} />
-            Upload
-          </button>
-          <button
-            className="btn btn-sm"
-            onClick={() => setShowNewFolder(true)}
-            disabled={loading}
-          >
-            <FolderPlus size={16} />
-            New Folder
-          </button>
-          <button
-            className="btn btn-sm"
-            onClick={loadFiles}
-            disabled={loading}
-          >
-            <RefreshCw size={16} className={loading ? 'spinning' : ''} />
-          </button>
-          {config.allow_show_hidden && (
-            <button
-              className={`btn btn-sm ${showHidden ? 'btn-active' : ''}`}
-              onClick={() => setShowHidden(!showHidden)}
-              disabled={loading}
-              title={showHidden ? 'Hide hidden files' : 'Show hidden files'}
-            >
-              {showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
-              {showHidden ? 'Showing Hidden' : 'Hidden Files'}
-            </button>
-          )}
-          {config.allow_rename && selected.size === 1 && (
-            <button
-              className="btn btn-sm"
-              onClick={() => {
-                const fileName = Array.from(selected)[0];
-                const file = files.find(f => f.name === fileName);
-                setRenameItem(file);
-                setShowRenameModal(true);
-              }}
-              disabled={loading}
-            >
-              <Edit2 size={16} />
-              Rename
-            </button>
-          )}
-          {config.allow_move && selected.size > 0 && (
-            <button
-              className="btn btn-sm"
-              onClick={() => setShowMoveModal(true)}
-              disabled={loading}
-            >
-              <Move size={16} />
-              Move ({selected.size})
-            </button>
-          )}
-          {config.allow_copy && selected.size > 0 && (
-            <button
-              className="btn btn-sm"
-              onClick={() => setShowCopyModal(true)}
-              disabled={loading}
-            >
-              <Copy size={16} />
-              Copy ({selected.size})
-            </button>
-          )}
-          {config.allow_delete && selected.size > 0 && (
-            <button
-              className="btn btn-sm btn-danger"
-              onClick={handleDelete}
-              disabled={loading}
-            >
-              <Trash2 size={16} />
-              Delete ({selected.size})
-            </button>
-          )}
-        </div>
-      )}
-
-      {uploadProgress && !isLocal && (
+      {uploadProgress && (
         <div className="upload-progress-container">
           <div className="upload-progress-header">
             <span className="upload-file-name">
@@ -420,7 +410,7 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
         className={`file-list ${dragOver ? 'drag-over' : ''}`}
         onDragOver={(e) => {
           e.preventDefault();
-          if (!isLocal) setDragOver(true);
+          setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={handleDrop}
@@ -438,34 +428,19 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
           </div>
         )}
 
-        {!loading && !error && visibleFiles.length === 0 && !isLocal && (
+        {!loading && !error && visibleFiles.length === 0 && (
           <div className="empty-state">
             <Folder size={48} strokeWidth={1} />
-            <p>{files.length === 0 ? 'No files in this directory' : 'No visible files'}</p>
+            <p>No files in this directory</p>
             <p className="hint">
-              {files.length === 0 
+              {showHidden 
                 ? 'Drag files here or click Upload' 
-                : 'All files are hidden. Toggle "Show Hidden" to see them.'}
+                : 'Try enabling "Show Hidden" to see hidden files'}
             </p>
           </div>
         )}
 
-        {!loading && !error && isLocal && (
-          <div className="empty-state">
-            <FileText size={48} strokeWidth={1} />
-            <p>Local File Browser</p>
-            <p className="hint">Use browser's file picker to select files</p>
-            <button
-              className="btn btn-primary"
-              style={{ marginTop: '16px' }}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Browse Files
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && visibleFiles.length > 0 && !isLocal && (
+        {!loading && !error && visibleFiles.length > 0 && (
           <table className="file-table">
             <thead>
               <tr>

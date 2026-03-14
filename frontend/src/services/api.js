@@ -54,11 +54,12 @@ export const api = {
   /**
    * List files in a directory.
    * @param {string} path - Directory path
+   * @param {boolean} showHidden - Whether to show hidden files
    * @returns {Promise<Object>} List of files and directories
    */
-  async listFiles(path = '') {
+  async listFiles(path = '', showHidden = false) {
     const { data } = await client.get('/files', {
-      params: { path },
+      params: { path, show_hidden: showHidden },
     });
     return data;
   },

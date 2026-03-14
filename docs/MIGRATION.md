@@ -12,7 +12,7 @@
 ### V2 (New - Modern Architecture)
 - ✅ Separate Backend (Flask API) + Frontend (React)
 - ✅ Clean code separation
-- ✅ **Dual-pane WinSCP-like interface**
+- ✅ **WinSCP-inspired clean interface**
 - ✅ Modern React components
 - ✅ Easy to extend and maintain
 - ✅ Professional user experience
@@ -21,7 +21,7 @@
 
 You requested:
 1. **Separate HTML from Python** ✅
-2. **WinSCP-like dual-pane interface** ✅
+2. **WinSCP-inspired clean interface** ✅
 3. **Better tech stack** ✅
 
 The new architecture provides:
@@ -86,7 +86,7 @@ cd frontend && npm run build
 
 | Feature | V1 | V2 |
 |---------|----|----|
-| **Dual-Pane Interface** | ❌ | ✅ WinSCP-like |
+| **Modern Interface** | ❌ | ✅ WinSCP-inspired |
 | **Drag & Drop** | ✅ | ✅ Enhanced |
 | **File Upload** | ✅ | ✅ Better progress |
 | **Directory Navigation** | ✅ | ✅ Improved |
@@ -211,7 +211,7 @@ python main.py
 ## Next Steps
 
 1. **Try V2**: Run `./start-dev.sh`
-2. **Compare**: See the dual-pane interface
+2. **Compare**: See the modern interface
 3. **Decide**: Pick which version you prefer
 4. **Deploy**: Use V2 for production (recommended)
 

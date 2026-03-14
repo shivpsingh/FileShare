@@ -2,10 +2,10 @@
 
 ## Architecture Overview
 
-FileShare now uses a **modern dual-architecture**:
+FileShare uses a **modern architecture**:
 - **Backend**: Flask REST API (Python) on port 5001
 - **Frontend**: React Application (JavaScript) on port 3000
-- **WinSCP-like**: Dual-pane interface (local + remote)
+- **WinSCP-inspired**: Clean interface for remote file management
 
 ## Quick Setup
 
@@ -90,39 +90,28 @@ Frontend runs on: **http://localhost:3000**
 
 Open your browser to: **http://localhost:3000**
 
-## Understanding the Dual-Pane Interface
+## Understanding the Interface
 
-### Left Pane (Local)
-- **Browser Files**: Browse files on your computer
-- **Read-Only**: For selecting files to upload
-- Click "Browse Files" to select local files
-
-### Right Pane (Remote)
-- **Server Files**: Files stored on the server
-- **Full Management**: Upload, download, delete, organize
-- Drag files here to upload
+The interface provides full file management on the server:
+- **Upload, download, delete, and organize** files
+- **Create folders** and navigate directories
+- **Drag files** directly into the interface to upload
 
 ## Common Tasks
 
 ### Upload Files
 
 **Method 1: Drag & Drop**
-- Drag files from your desktop into the **right pane**
+- Drag files from your desktop into the file pane
 - Watch upload progress in real-time
 
 **Method 2: Upload Button**
-1. Click "Upload" in right pane toolbar
+1. Click "Upload" in the toolbar
 2. Select files
 3. Files upload automatically
 
-**Method 3: From Left Pane**
-1. Click "Browse Files" in left pane
-2. Select files
-3. They appear in right pane browser file picker
-4. Upload to server from there
-
 ### Create Folders
-1. Click "New Folder" in right pane
+1. Click "New Folder" in the toolbar
 2. Enter folder name
 3. Folder created instantly
 

@@ -7,14 +7,14 @@ import './App.css';
 
 /**
  * Main application component.
- * Manages configuration, authentication token, and dual-pane file interface.
+ * Manages configuration, authentication token, and file interface.
  */
 function App() {
   const [config, setConfig] = useState(null);
-  const [leftPath, setLeftPath] = useState('');
-  const [rightPath, setRightPath] = useState('');
+  const [currentPath, setCurrentPath] = useState('');
   const [token, setToken] = useState('');
   const [showTokenModal, setShowTokenModal] = useState(false);
+  const [fileActions, setFileActions] = useState(null);
 
   useEffect(() => {
     loadConfig();
@@ -46,29 +46,18 @@ function App() {
 
   return (
     <>
-      <Header config={config} />
+      <Header config={config} actions={fileActions} />
       <Toolbar 
         config={config}
         onTokenClick={() => setShowTokenModal(true)}
       />
       <div className="main-content">
         <FilePane
-          title="Local Files"
-          side="left"
-          currentPath={leftPath}
-          onPathChange={setLeftPath}
+          currentPath={currentPath}
+          onPathChange={setCurrentPath}
           config={config}
           token={token}
-          isLocal
-        />
-        <div className="divider" />
-        <FilePane
-          title="Remote Files"
-          side="right"
-          currentPath={rightPath}
-          onPathChange={setRightPath}
-          config={config}
-          token={token}
+          onRenderActions={setFileActions}
         />
       </div>
 

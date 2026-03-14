@@ -27,18 +27,7 @@
   flex: 1;
   overflow: hidden;
   padding: 16px;
-  gap: 0;
-}
-
-.divider {
-  width: 4px;
-  background: var(--bg-main);
-  cursor: col-resize;
-  position: relative;
-}
-
-.divider:hover {
-  background: var(--primary);
+  justify-content: center;
 }
 
 /* Modal */
@@ -156,6 +145,48 @@
 
 .btn-active:hover {
   background: rgba(102, 126, 234, 0.15);
+}
+
+.btn-header {
+  padding: 8px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--primary);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-header:hover {
+  background: white;
+  border-color: white;
+  transform: translateY(-1px);
+}
+
+.btn-header:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-header.btn-danger {
+  color: var(--danger);
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.btn-header.btn-danger:hover {
+  background: white;
+  border-color: white;
+}
+
+.btn-header.btn-active {
+  background: white;
+  border-color: white;
+  color: var(--primary);
 }
 
 /* Large Modal for folder browser */

@@ -1,11 +1,11 @@
-# 📂 FileShare - Modern WinSCP-like File Manager
+# 📂 FileShare - Modern File Manager
 
-A professional file sharing application with a dual-pane WinSCP-inspired interface. Built with React frontend and Flask backend for a clean separation of concerns and modern user experience.
+A professional file sharing application with a clean, WinSCP-inspired interface. Built with React frontend and Flask backend for a clean separation of concerns and modern user experience.
 
 ## ✨ Features
 
-### 🎨 Dual-Pane Interface
-- **WinSCP-Inspired Design**: Professional dual-pane layout (local/remote)
+### 🎨 Modern Interface
+- **WinSCP-Inspired Design**: Professional interface for remote file management
 - **Modern React UI**: Smooth, responsive interface with component architecture
 - **Clean Separation**: Backend API + Frontend client architecture
 - **Responsive Design**: Works seamlessly on desktop, tablet, and mobile
@@ -166,27 +166,22 @@ VITE_API_URL=http://localhost:5001/api
 
 ## 📖 Usage Guide
 
-### Dual-Pane Interface
+### File Management Interface
 
-**Left Pane (Local):**
-- Browse local files using browser's file picker
-- Read-only view for selecting files to upload
-- Click "Browse Files" to select local files
-
-**Right Pane (Remote):**
-- Full file management on the server
+The interface provides full file management on the server:
 - Upload, download, delete, and organize files
 - Create folders and navigate directories
+- Drag files directly into the interface to upload
 
 ### File Operations
 
 #### Uploading Files
-1. **Drag & Drop**: Drag files directly into the right pane
+1. **Drag & Drop**: Drag files directly into the file pane
 2. **Upload Button**: Click "Upload" and select files
 3. **Progress**: Watch real-time upload progress
 
 #### Creating Folders
-1. Click "New Folder" button in the right pane
+1. Click "New Folder" button in the toolbar
 2. Enter folder name
 3. Folder appears immediately
 
@@ -248,7 +243,7 @@ POST /api/rename              - Rename file/folder
 App.jsx          - Main application container
 Header.jsx       - Top header with branding
 Toolbar.jsx      - Global toolbar
-FilePane.jsx     - Dual-pane file explorer
+FilePane.jsx     - File explorer component
 ```
 
 ### Tech Stack
@@ -328,7 +323,7 @@ This project is open source and available for personal and commercial use.
 
 ## 🙏 Acknowledgments
 
-- Inspired by WinSCP's excellent dual-pane interface
+- Inspired by WinSCP's excellent file management interface
 - Built with React, Flask, and modern web technologies
 - Designed for developers who need easy file sharing
 
