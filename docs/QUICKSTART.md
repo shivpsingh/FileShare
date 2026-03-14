@@ -393,7 +393,7 @@ docker-compose up
 
 ## Getting Help
 
-- Check README.md for detailed docs
+- Check ../README.md for detailed docs
 - Review browser console for errors
 - Check backend terminal for API logs
 - Open an issue on GitHub

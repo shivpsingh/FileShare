@@ -218,7 +218,7 @@ python main.py
 ## Getting Help
 
 - **QUICKSTART.md**: Quick setup guide for V2
-- **README.md**: Full documentation
+- **../README.md**: Full documentation
 - **Old version**: `python main.py` still works
 
 ---

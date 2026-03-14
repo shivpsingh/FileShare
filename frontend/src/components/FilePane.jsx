@@ -15,6 +15,11 @@ import {
   FileAudio,
   FileArchive,
   FileCode,
+  Edit2,
+  Move,
+  Copy,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { api } from '../services/api';
 import './FilePane.css';
@@ -30,6 +35,18 @@ const FILE_ICONS = {
   default: File,
 };
 
+/**
+ * FilePane component for displaying and managing files.
+ * 
+ * @param {Object} props
+ * @param {string} props.title - Pane title
+ * @param {string} props.side - Side identifier ('left' or 'right')
+ * @param {string} props.currentPath - Current directory path
+ * @param {Function} props.onPathChange - Callback when path changes
+ * @param {Object} props.config - Backend configuration
+ * @param {string} props.token - Authentication token
+ * @param {boolean} props.isLocal - Whether this is the local file pane
+ */
 function FilePane({ title, side, currentPath, onPathChange, config, token, isLocal }) {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -37,12 +54,19 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
   const [selected, setSelected] = useState(new Set());
   const [dragOver, setDragOver] = useState(false);
   const [showNewFolder, setShowNewFolder] = useState(false);
+  const [showRenameModal, setShowRenameModal] = useState(false);
+  const [showMoveModal, setShowMoveModal] = useState(false);
+  const [showCopyModal, setShowCopyModal] = useState(false);
+  const [renameItem, setRenameItem] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [showHidden, setShowHidden] = useState(true);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (!isLocal) {
       loadFiles();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPath, isLocal]);
 
   const loadFiles = async () => {
@@ -93,9 +117,27 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
     }
 
     setLoading(true);
+    const fileArray = Array.from(files);
+    const totalFiles = fileArray.length;
+    
     try {
-      for (const file of files) {
-        await api.uploadFile(file, currentPath, token);
+      for (let i = 0; i < fileArray.length; i++) {
+        const file = fileArray[i];
+        setUploadProgress({
+          fileName: file.name,
+          fileIndex: i + 1,
+          totalFiles: totalFiles,
+          progress: 0,
+        });
+        
+        await api.uploadFile(file, currentPath, token, (progress) => {
+          setUploadProgress({
+            fileName: file.name,
+            fileIndex: i + 1,
+            totalFiles: totalFiles,
+            progress: progress,
+          });
+        });
       }
       await loadFiles();
       setError(null);
@@ -103,6 +145,7 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
       setError(err.message);
     } finally {
       setLoading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -151,6 +194,53 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
     window.open(url, '_blank');
   };
 
+  const handleRename = async (newName) => {
+    if (!newName.trim() || !renameItem) return;
+    
+    try {
+      const fullPath = currentPath ? `${currentPath}/${renameItem.name}` : renameItem.name;
+      await api.renameItem(fullPath, newName, token);
+      await loadFiles();
+      setShowRenameModal(false);
+      setRenameItem(null);
+      setSelected(new Set());
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleMove = async (destPath) => {
+    if (selected.size === 0) return;
+    
+    try {
+      const items = Array.from(selected).map(name => 
+        currentPath ? `${currentPath}/${name}` : name
+      );
+      await api.moveItems(items, destPath, token);
+      await loadFiles();
+      setShowMoveModal(false);
+      setSelected(new Set());
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleCopy = async (destPath) => {
+    if (selected.size === 0) return;
+    
+    try {
+      const items = Array.from(selected).map(name => 
+        currentPath ? `${currentPath}/${name}` : name
+      );
+      await api.copyItems(items, destPath, token);
+      await loadFiles();
+      setShowCopyModal(false);
+      setSelected(new Set());
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const getBreadcrumbs = () => {
     if (!currentPath) return [{ name: 'Home', path: '' }];
     
@@ -191,6 +281,11 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
     
     return FILE_ICONS.default;
   };
+
+  // Filter files based on showHidden toggle
+  const visibleFiles = showHidden 
+    ? files 
+    : files.filter(file => !file.name.startsWith('.'));
 
   return (
     <div className={`file-pane ${side}`}>
@@ -241,6 +336,52 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
           >
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
           </button>
+          {config.allow_show_hidden && (
+            <button
+              className={`btn btn-sm ${showHidden ? 'btn-active' : ''}`}
+              onClick={() => setShowHidden(!showHidden)}
+              disabled={loading}
+              title={showHidden ? 'Hide hidden files' : 'Show hidden files'}
+            >
+              {showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
+              {showHidden ? 'Showing Hidden' : 'Hidden Files'}
+            </button>
+          )}
+          {config.allow_rename && selected.size === 1 && (
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                const fileName = Array.from(selected)[0];
+                const file = files.find(f => f.name === fileName);
+                setRenameItem(file);
+                setShowRenameModal(true);
+              }}
+              disabled={loading}
+            >
+              <Edit2 size={16} />
+              Rename
+            </button>
+          )}
+          {config.allow_move && selected.size > 0 && (
+            <button
+              className="btn btn-sm"
+              onClick={() => setShowMoveModal(true)}
+              disabled={loading}
+            >
+              <Move size={16} />
+              Move ({selected.size})
+            </button>
+          )}
+          {config.allow_copy && selected.size > 0 && (
+            <button
+              className="btn btn-sm"
+              onClick={() => setShowCopyModal(true)}
+              disabled={loading}
+            >
+              <Copy size={16} />
+              Copy ({selected.size})
+            </button>
+          )}
           {config.allow_delete && selected.size > 0 && (
             <button
               className="btn btn-sm btn-danger"
@@ -251,6 +392,27 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
               Delete ({selected.size})
             </button>
           )}
+        </div>
+      )}
+
+      {uploadProgress && !isLocal && (
+        <div className="upload-progress-container">
+          <div className="upload-progress-header">
+            <span className="upload-file-name">
+              Uploading: {uploadProgress.fileName}
+            </span>
+            <span className="upload-file-count">
+              ({uploadProgress.fileIndex} of {uploadProgress.totalFiles})
+            </span>
+          </div>
+          <div className="progress-bar">
+            <div 
+              className="progress-bar-fill" 
+              style={{ width: `${uploadProgress.progress}%` }}
+            >
+              <span className="progress-text">{uploadProgress.progress}%</span>
+            </div>
+          </div>
         </div>
       )}
 
@@ -276,11 +438,15 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
           </div>
         )}
 
-        {!loading && !error && files.length === 0 && !isLocal && (
+        {!loading && !error && visibleFiles.length === 0 && !isLocal && (
           <div className="empty-state">
             <Folder size={48} strokeWidth={1} />
-            <p>No files in this directory</p>
-            <p className="hint">Drag files here or click Upload</p>
+            <p>{files.length === 0 ? 'No files in this directory' : 'No visible files'}</p>
+            <p className="hint">
+              {files.length === 0 
+                ? 'Drag files here or click Upload' 
+                : 'All files are hidden. Toggle "Show Hidden" to see them.'}
+            </p>
           </div>
         )}
 
@@ -299,17 +465,17 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
           </div>
         )}
 
-        {!loading && !error && files.length > 0 && !isLocal && (
+        {!loading && !error && visibleFiles.length > 0 && !isLocal && (
           <table className="file-table">
             <thead>
               <tr>
                 <th style={{ width: '40px' }}>
                   <input
                     type="checkbox"
-                    checked={selected.size === files.length}
+                    checked={selected.size === visibleFiles.length && visibleFiles.length > 0}
                     onChange={(e) => {
                       if (e.target.checked) {
-                        setSelected(new Set(files.map(f => f.name)));
+                        setSelected(new Set(visibleFiles.map(f => f.name)));
                       } else {
                         setSelected(new Set());
                       }
@@ -323,7 +489,7 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
               </tr>
             </thead>
             <tbody>
-              {files.map((file) => {
+              {visibleFiles.map((file) => {
                 const IconComponent = getFileIcon(file);
                 return (
                   <tr
@@ -379,10 +545,48 @@ function FilePane({ title, side, currentPath, onPathChange, config, token, isLoc
           onClose={() => setShowNewFolder(false)}
         />
       )}
+
+      {showRenameModal && renameItem && (
+        <RenameModal
+          item={renameItem}
+          onSubmit={handleRename}
+          onClose={() => {
+            setShowRenameModal(false);
+            setRenameItem(null);
+          }}
+        />
+      )}
+
+      {showMoveModal && (
+        <DestinationModal
+          title="Move Items"
+          action="Move"
+          currentPath={currentPath}
+          onSubmit={handleMove}
+          onClose={() => setShowMoveModal(false)}
+        />
+      )}
+
+      {showCopyModal && (
+        <DestinationModal
+          title="Copy Items"
+          action="Copy"
+          currentPath={currentPath}
+          onSubmit={handleCopy}
+          onClose={() => setShowCopyModal(false)}
+        />
+      )}
     </div>
   );
 }
 
+/**
+ * Modal for creating a new folder.
+ * 
+ * @param {Object} props
+ * @param {Function} props.onSubmit - Callback when folder name is submitted
+ * @param {Function} props.onClose - Callback to close modal
+ */
 function NewFolderModal({ onSubmit, onClose }) {
   const [name, setName] = useState('');
 
@@ -413,6 +617,197 @@ function NewFolderModal({ onSubmit, onClose }) {
             </button>
             <button type="submit" className="btn btn-primary">
               Create
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Modal for renaming a file or folder.
+ * 
+ * @param {Object} props
+ * @param {Object} props.item - Item to rename
+ * @param {Function} props.onSubmit - Callback when new name is submitted
+ * @param {Function} props.onClose - Callback to close modal
+ */
+function RenameModal({ item, onSubmit, onClose }) {
+  const [name, setName] = useState(item.name);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (name.trim() && name !== item.name) {
+      onSubmit(name.trim());
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Rename {item.is_dir ? 'Folder' : 'File'}</h3>
+        <form onSubmit={handleSubmit}>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="New name"
+            autoFocus
+            className="input"
+          />
+          <div className="modal-actions">
+            <button type="button" onClick={onClose} className="btn">
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Rename
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Modal for selecting destination folder for move/copy operations.
+ * 
+ * @param {Object} props
+ * @param {string} props.title - Modal title
+ * @param {string} props.action - Action button text (e.g., "Move" or "Copy")
+ * @param {string} props.currentPath - Current directory path
+ * @param {Function} props.onSubmit - Callback when destination is selected
+ * @param {Function} props.onClose - Callback to close modal
+ */
+function DestinationModal({ title, action, currentPath, onSubmit, onClose }) {
+  const [destPath, setDestPath] = useState('');
+  const [folders, setFolders] = useState([]);
+  const [browsePath, setBrowsePath] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    loadFolders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [browsePath]);
+
+  const loadFolders = async () => {
+    setLoading(true);
+    try {
+      const data = await api.listFiles(browsePath);
+      // Only show directories
+      const dirs = (data.files || []).filter(f => f.is_dir);
+      setFolders(dirs);
+    } catch (err) {
+      console.error('Error loading folders:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleNavigate = (folderName) => {
+    const newPath = browsePath ? `${browsePath}/${folderName}` : folderName;
+    setBrowsePath(newPath);
+  };
+
+  const handleGoUp = () => {
+    if (!browsePath) return;
+    const parts = browsePath.split('/');
+    parts.pop();
+    setBrowsePath(parts.join('/'));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSubmit(destPath || browsePath);
+  };
+
+  const getBreadcrumbs = () => {
+    if (!browsePath) return [{ name: 'Home', path: '' }];
+    
+    const parts = browsePath.split('/');
+    const crumbs = [{ name: 'Home', path: '' }];
+    
+    let acc = '';
+    parts.forEach(part => {
+      acc = acc ? `${acc}/${part}` : part;
+      crumbs.push({ name: part, path: acc });
+    });
+    
+    return crumbs;
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal modal-large" onClick={(e) => e.stopPropagation()}>
+        <h3>{title}</h3>
+        
+        <div className="breadcrumb" style={{ marginBottom: '10px' }}>
+          {getBreadcrumbs().map((crumb, index) => (
+            <React.Fragment key={crumb.path}>
+              {index > 0 && <ChevronRight size={14} />}
+              <button
+                type="button"
+                className="breadcrumb-item"
+                onClick={() => setBrowsePath(crumb.path)}
+              >
+                {index === 0 && <Home size={14} />}
+                {crumb.name}
+              </button>
+            </React.Fragment>
+          ))}
+        </div>
+
+        <div className="folder-browser">
+          {loading && <div className="loading-state"><div className="spinner"></div></div>}
+          
+          {!loading && folders.length === 0 && (
+            <div className="empty-state">
+              <p>No folders in this directory</p>
+            </div>
+          )}
+          
+          {!loading && folders.length > 0 && (
+            <div className="folder-list">
+              {folders.map((folder) => (
+                <button
+                  key={folder.name}
+                  type="button"
+                  className="folder-item"
+                  onClick={() => handleNavigate(folder.name)}
+                >
+                  <Folder size={18} />
+                  <span>{folder.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div style={{ marginTop: '16px' }}>
+            <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px' }}>
+              Or enter path manually:
+            </label>
+            <input
+              type="text"
+              value={destPath}
+              onChange={(e) => setDestPath(e.target.value)}
+              placeholder={`Current: ${browsePath || '/'}`}
+              className="input"
+            />
+          </div>
+          
+          <div className="modal-actions">
+            <button type="button" onClick={onClose} className="btn">
+              Cancel
+            </button>
+            <button 
+              type="submit" 
+              className="btn btn-primary"
+              disabled={browsePath === currentPath && !destPath}
+            >
+              {action} Here
             </button>
           </div>
         </form>

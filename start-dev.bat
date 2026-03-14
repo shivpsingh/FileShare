@@ -25,9 +25,9 @@ echo 📦 Setting up backend...
 cd backend
 if not exist venv (
     echo Creating virtual environment...
-    python -m venv venv
+    python -m venv .venv
 )
-call venv\Scripts\activate
+call .venv\Scripts\activate
 pip install -r requirements.txt -q
 
 REM Setup frontend
@@ -44,14 +44,17 @@ echo.
 echo 🔧 Backend API: http://localhost:5001
 echo 🎨 Frontend UI: http://localhost:3000
 echo.
-echo Press Ctrl+C to stop
+echo Press Ctrl+C to stop both servers
 echo.
 
-REM Start backend
+REM Start backend in background
 cd ..\backend
-call venv\Scripts\activate
-start "FileShare Backend" cmd /k python app.py
+call .venv\Scripts\activate
+start /B python app.py
 
-REM Start frontend
+REM Start frontend (runs in foreground)
 cd ..\frontend
 call npm run dev
+
+REM When npm exits, kill any remaining Python processes
+taskkill /F /IM python.exe /FI "WINDOWTITLE eq FileShare*" >nul 2>&1

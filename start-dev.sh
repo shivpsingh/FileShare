@@ -21,12 +21,12 @@ fi
 # Setup backend
 echo "📦 Setting up backend..."
 cd backend
-if [ ! -d "venv" ]; then
+if [ ! -d ".venv" ]; then
     echo "Creating virtual environment..."
-    python3 -m venv venv
+    python3 -m venv .venv
 fi
 
-source venv/bin/activate
+source .venv/bin/activate
 pip install -r requirements.txt -q
 
 # Setup frontend
@@ -47,15 +47,30 @@ echo ""
 echo "Press Ctrl+C to stop both servers"
 echo ""
 
+# Trap Ctrl+C and cleanup
+cleanup() {
+    echo ""
+    echo "🛑 Stopping servers..."
+    if [ ! -z "$BACKEND_PID" ]; then
+        kill $BACKEND_PID 2>/dev/null
+    fi
+    if [ ! -z "$FRONTEND_PID" ]; then
+        kill $FRONTEND_PID 2>/dev/null
+    fi
+    exit 0
+}
+trap cleanup INT TERM
+
 # Start backend in background
 cd ../backend
-source venv/bin/activate
+source .venv/bin/activate
 python app.py &
 BACKEND_PID=$!
 
-# Start frontend
+# Start frontend in background
 cd ../frontend
-npm run dev
+npm run dev &
+FRONTEND_PID=$!
 
-# Cleanup on exit
-kill $BACKEND_PID
+# Wait for both processes
+wait

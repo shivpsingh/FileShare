@@ -1,22 +1,29 @@
-"""
-FileShare Backend API
+"""FileShare Backend API.
+
 A Flask-based RESTful API for file management operations.
 """
 
-import os
-from pathlib import Path
-from flask import Flask, request, send_from_directory, abort, jsonify
-from flask_cors import CORS
 import mimetypes
+import os
+import re
 import shutil
-import socket
+import subprocess
+from pathlib import Path
+
 from dotenv import load_dotenv
+from flask import Flask, abort, jsonify, request, send_from_directory
+from flask_cors import CORS
 
 # Get the project root directory (parent of backend/)
 PROJECT_ROOT = Path(__file__).parent.parent
 
 # Load environment variables from .env file in project root
 load_dotenv(PROJECT_ROOT / ".env")
+
+# Constants
+BYTES_PER_KB = 1024
+DEFAULT_IP = "127.0.0.1"
+NETWORK_INTERFACE = "en0"
 
 # ====== Configuration ======
 # Handle SHARE_DIR: if relative path, resolve from project root; if absolute, use as-is
@@ -29,9 +36,27 @@ else:
 
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "1000"))
 ALLOW_DELETE = os.environ.get("ALLOW_DELETE", "1") == "1"
+ALLOW_RENAME = os.environ.get("ALLOW_RENAME", "0") == "1"
+ALLOW_MOVE = os.environ.get("ALLOW_MOVE", "0") == "1"
+ALLOW_COPY = os.environ.get("ALLOW_COPY", "0") == "1"
+ALLOW_SHOW_HIDDEN = os.environ.get("ALLOW_SHOW_HIDDEN", "0") == "1"
 TOKEN = os.environ.get("FILESHARE_TOKEN", "")
 PORT = int(os.environ.get("PORT", "5001"))
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+
+# Parse restricted directories (semicolon-separated)
+restricted_dirs_value = os.environ.get("RESTRICTED_DIRS", "")
+RESTRICTED_DIRS = []
+if restricted_dirs_value:
+    for dir_path in restricted_dirs_value.split(";"):
+        dir_path = dir_path.strip()
+        if not dir_path:
+            continue
+        # Handle relative or absolute paths
+        if Path(dir_path).is_absolute():
+            RESTRICTED_DIRS.append(Path(dir_path).resolve())
+        else:
+            RESTRICTED_DIRS.append((PROJECT_ROOT / dir_path).resolve())
 # ===========================
 
 app = Flask(__name__)
@@ -44,7 +69,7 @@ else:
     origins_list = [origin.strip() for origin in CORS_ORIGINS.split(",")]
     CORS(app, origins=origins_list)  # Allow specific origins (production)
 
-app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * BYTES_PER_KB * BYTES_PER_KB
 
 # Ensure shared directory exists
 SHARE_DIR.mkdir(parents=True, exist_ok=True)
@@ -52,15 +77,32 @@ SHARE_DIR.mkdir(parents=True, exist_ok=True)
 
 # ====== Security Functions ======
 def require_token(token: str) -> None:
-    """Validate authentication token if configured."""
+    """Validate authentication token if configured.
+
+    Args:
+        token: The token to validate.
+
+    Raises:
+        401 error if token is invalid or missing.
+    """
     if TOKEN and token != TOKEN:
         abort(401, description="Unauthorized: Invalid or missing token")
 
 
 def safe_path(subpath: str) -> Path:
-    """
-    Validates and returns a safe path within SHARE_DIR.
-    Prevents path traversal attacks.
+    """Validate and return a safe path within SHARE_DIR.
+
+    Prevents path traversal attacks by ensuring the resolved path
+    is within the shared directory.
+
+    Args:
+        subpath: Relative path within the shared directory.
+
+    Returns:
+        Path: Validated absolute path within SHARE_DIR.
+
+    Raises:
+        403 error if path is outside shared directory.
     """
     if not subpath:
         return SHARE_DIR
@@ -78,23 +120,60 @@ def safe_path(subpath: str) -> Path:
 
 
 def safe_filename(name: str) -> str:
-    """Sanitize filename to prevent path traversal."""
+    """Sanitize filename to prevent path traversal.
+
+    Args:
+        name: Filename to sanitize.
+
+    Returns:
+        str: Sanitized basename.
+
+    Raises:
+        400 error if filename is invalid.
+    """
     base = os.path.basename(name)
     if base != name or base in ("", ".", "..") or "/" in name or "\\" in name:
         abort(400, description="Invalid filename")
     return base
 
 
+def is_path_restricted(path: Path) -> bool:
+    """Check if a path is within a restricted directory.
+
+    Args:
+        path: Path to check.
+
+    Returns:
+        bool: True if path is in a restricted directory, False otherwise.
+    """
+    if not RESTRICTED_DIRS:
+        return False
+    
+    resolved_path = path.resolve()
+    
+    for restricted_dir in RESTRICTED_DIRS:
+        try:
+            # Check if path is the restricted dir itself or a subdirectory
+            resolved_path.relative_to(restricted_dir)
+            return True
+        except ValueError:
+            # path is not under this restricted directory
+            continue
+    
+    return False
+
+
 # ====== Utility Functions ======
 def get_system_ip() -> str:
-    """Get the local network IP address from en0 interface."""
-    try:
-        import subprocess
-        import re
+    """Get the local network IP address from en0 interface.
 
+    Returns:
+        str: The IPv4 address if found, otherwise '127.0.0.1'.
+    """
+    try:
         # Use ifconfig en0 to get WiFi/Ethernet IP (macOS/Linux)
         result = subprocess.check_output(
-            ["ifconfig", "en0"], text=True, stderr=subprocess.DEVNULL
+            ["ifconfig", NETWORK_INTERFACE], text=True, stderr=subprocess.DEVNULL
         )
         # Extract IPv4 address
         match = re.search(r"inet\s+(\d+\.\d+\.\d+\.\d+)", result)
@@ -102,22 +181,36 @@ def get_system_ip() -> str:
             ip = match.group(1)
             return ip
     except Exception as e:
-        print(f"Error getting IP from en0: {e}")
-        return "127.0.0.1"
+        print(f"Error getting IP from {NETWORK_INTERFACE}: {e}")
+        return DEFAULT_IP
 
 
 def human_size(n: int) -> str:
-    """Convert bytes to human-readable format."""
+    """Convert bytes to human-readable format.
+
+    Args:
+        n: Number of bytes.
+
+    Returns:
+        str: Human-readable size string (e.g., '1.5 MB').
+    """
     units = ["B", "KB", "MB", "GB", "TB"]
     f = float(n)
     for u in units:
-        if f < 1024 or u == units[-1]:
+        if f < BYTES_PER_KB or u == units[-1]:
             return f"{f:.1f} {u}" if u != "B" else f"{int(f)} {u}"
-        f /= 1024
+        f /= BYTES_PER_KB
 
 
 def get_file_type(path: Path) -> str:
-    """Get human-readable file type."""
+    """Get human-readable file type.
+
+    Args:
+        path: Path object to analyze.
+
+    Returns:
+        str: File type description.
+    """
     if path.is_dir():
         return "folder"
 
@@ -130,7 +223,14 @@ def get_file_type(path: Path) -> str:
 
 
 def get_file_info(path: Path) -> dict:
-    """Get detailed information about a file or directory."""
+    """Get detailed information about a file or directory.
+
+    Args:
+        path: Path object to analyze.
+
+    Returns:
+        dict: File information including name, type, size, etc.
+    """
     stat = path.stat()
     is_dir = path.is_dir()
 
@@ -146,13 +246,26 @@ def get_file_info(path: Path) -> dict:
 
 
 def list_directory(dir_path: Path) -> list:
-    """List all files and folders in a directory."""
+    """List all files and folders in a directory.
+
+    Args:
+        dir_path: Path to directory to list.
+
+    Returns:
+        list: List of file information dictionaries.
+    """
     items = []
 
     try:
         for p in sorted(
             dir_path.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())
         ):
+            # Filter hidden files if not allowed
+            if not ALLOW_SHOW_HIDDEN and p.name.startswith('.'):
+                continue
+            # Filter restricted directories from listing
+            if is_path_restricted(p):
+                continue
             items.append(get_file_info(p))
     except PermissionError:
         abort(403, description="Permission denied")
@@ -175,19 +288,11 @@ def health_check():
             "share_dir": str(SHARE_DIR),
             "max_upload_mb": MAX_UPLOAD_MB,
             "allow_delete": ALLOW_DELETE,
+            "allow_rename": ALLOW_RENAME,
+            "allow_move": ALLOW_MOVE,
+            "allow_copy": ALLOW_COPY,
+            "allow_show_hidden": ALLOW_SHOW_HIDDEN,
             "token_required": bool(TOKEN),
-            "ip": get_system_ip(),
-            "port": PORT,
-        }
-    )
-
-
-@app.route("/api/system-info", methods=["GET"])
-def system_info():
-    """Get system information including IP address."""
-    return jsonify(
-        {
-            "success": True,
             "ip": get_system_ip(),
             "port": PORT,
         }
@@ -325,6 +430,12 @@ def delete_items():
     for item_path in items:
         try:
             full_path = safe_path(item_path)
+            
+            # Check if path is in a restricted directory
+            if is_path_restricted(full_path):
+                errors.append({"path": item_path, "error": "Cannot delete items in restricted directory"})
+                continue
+            
             if full_path.exists():
                 if full_path.is_file():
                     full_path.unlink()
@@ -349,6 +460,9 @@ def delete_items():
 @app.route("/api/rename", methods=["POST"])
 def rename_item():
     """Rename a file or folder."""
+    if not ALLOW_RENAME:
+        abort(403, description="Rename operation not allowed")
+
     data = request.get_json()
     require_token(data.get("token", ""))
 
@@ -362,6 +476,10 @@ def rename_item():
     if not source.exists():
         abort(404, description="Item not found")
 
+    # Check if source is in a restricted directory
+    if is_path_restricted(source):
+        abort(403, description="Cannot rename items in restricted directory")
+
     destination = source.parent / new_name
     if destination.exists():
         abort(400, description="An item with that name already exists")
@@ -372,6 +490,146 @@ def rename_item():
         {
             "success": True,
             "new_path": str(destination.relative_to(SHARE_DIR)),
+        }
+    )
+
+
+@app.route("/api/move", methods=["POST"])
+def move_items():
+    """Move files or folders to a different directory."""
+    if not ALLOW_MOVE:
+        abort(403, description="Move operation not allowed")
+
+    data = request.get_json()
+    require_token(data.get("token", ""))
+
+    items = data.get("items", [])
+    dest_path = data.get("dest_path", "").strip()
+
+    if not items:
+        abort(400, description="No items specified")
+
+    destination_dir = safe_path(dest_path)
+    if not destination_dir.exists():
+        abort(404, description="Destination directory not found")
+    if not destination_dir.is_dir():
+        abort(400, description="Destination must be a directory")
+
+    moved = []
+    errors = []
+
+    for item_path in items:
+        try:
+            source = safe_path(item_path)
+            if not source.exists():
+                errors.append({"path": item_path, "error": "Not found"})
+                continue
+
+            # Check if source is in a restricted directory
+            if is_path_restricted(source):
+                errors.append({"path": item_path, "error": "Cannot move items from restricted directory"})
+                continue
+
+            # Prevent moving to a subdirectory of itself
+            try:
+                destination_dir.relative_to(source)
+                errors.append({"path": item_path, "error": "Cannot move to subdirectory of itself"})
+                continue
+            except ValueError:
+                pass  # Not a subdirectory, OK to proceed
+
+            dest = destination_dir / source.name
+            if dest.exists():
+                errors.append({"path": item_path, "error": "Item already exists in destination"})
+                continue
+
+            shutil.move(str(source), str(dest))
+            moved.append({
+                "old_path": item_path,
+                "new_path": str(dest.relative_to(SHARE_DIR))
+            })
+        except Exception as e:
+            errors.append({"path": item_path, "error": str(e)})
+
+    return jsonify(
+        {
+            "success": len(errors) == 0,
+            "moved": moved,
+            "errors": errors,
+        }
+    )
+
+
+@app.route("/api/copy", methods=["POST"])
+def copy_items():
+    """Copy files or folders to a different directory."""
+    if not ALLOW_COPY:
+        abort(403, description="Copy operation not allowed")
+
+    data = request.get_json()
+    require_token(data.get("token", ""))
+
+    items = data.get("items", [])
+    dest_path = data.get("dest_path", "").strip()
+
+    if not items:
+        abort(400, description="No items specified")
+
+    destination_dir = safe_path(dest_path)
+    if not destination_dir.exists():
+        abort(404, description="Destination directory not found")
+    if not destination_dir.is_dir():
+        abort(400, description="Destination must be a directory")
+
+    copied = []
+    errors = []
+
+    for item_path in items:
+        try:
+            source = safe_path(item_path)
+            if not source.exists():
+                errors.append({"path": item_path, "error": "Not found"})
+                continue
+
+            # Check if source is in a restricted directory
+            if is_path_restricted(source):
+                errors.append({"path": item_path, "error": "Cannot copy items from restricted directory"})
+                continue
+
+            dest = destination_dir / source.name
+            
+            # Handle duplicate names
+            if dest.exists():
+                stem = source.stem if source.is_file() else source.name
+                suffix = source.suffix if source.is_file() else ""
+                counter = 1
+                while True:
+                    if source.is_file():
+                        candidate = destination_dir / f"{stem}_copy{counter}{suffix}"
+                    else:
+                        candidate = destination_dir / f"{stem}_copy{counter}"
+                    if not candidate.exists():
+                        dest = candidate
+                        break
+                    counter += 1
+
+            if source.is_file():
+                shutil.copy2(str(source), str(dest))
+            else:
+                shutil.copytree(str(source), str(dest))
+
+            copied.append({
+                "old_path": item_path,
+                "new_path": str(dest.relative_to(SHARE_DIR))
+            })
+        except Exception as e:
+            errors.append({"path": item_path, "error": str(e)})
+
+    return jsonify(
+        {
+            "success": len(errors) == 0,
+            "copied": copied,
+            "errors": errors,
         }
     )
 

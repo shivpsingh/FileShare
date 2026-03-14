@@ -2,6 +2,12 @@ import React from 'react';
 import { Key, Info } from 'lucide-react';
 import './Toolbar.css';
 
+/**
+ * Toolbar component with authentication and info display.
+ * @param {Object} props
+ * @param {Object} props.config - Configuration object  from backend
+ * @param {Function} props.onTokenClick - Callback when token button is clicked
+ */
 function Toolbar({ config, onTokenClick }) {
   return (
     <div className="toolbar">

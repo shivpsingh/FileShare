@@ -148,6 +148,62 @@
   box-shadow: none;
 }
 
+.btn-active {
+  background: rgba(102, 126, 234, 0.1);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.btn-active:hover {
+  background: rgba(102, 126, 234, 0.15);
+}
+
+/* Large Modal for folder browser */
+.modal-large {
+  min-width: 500px;
+  max-width: 600px;
+}
+
+.folder-browser {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-height: 200px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--bg-main);
+  padding: 8px;
+}
+
+.folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.folder-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: white;
+  border: 1px solid var(--border);
+  text-align: left;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+
+.folder-item:hover {
+  background: var(--hover);
+  border-color: var(--primary);
+  transform: translateX(4px);
+}
+
+.folder-item svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .main-content {
@@ -163,5 +219,10 @@
 
   .modal {
     min-width: 90%;
+  }
+
+  .modal-large {
+    min-width: 90%;
+    max-width: 95%;
   }
 }

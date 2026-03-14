@@ -1,10 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Header from './components/Header';
 import FilePane from './components/FilePane';
 import Toolbar from './components/Toolbar';
 import { api } from './services/api';
 import './App.css';
 
+/**
+ * Main application component.
+ * Manages configuration, authentication token, and dual-pane file interface.
+ */
 function App() {
   const [config, setConfig] = useState(null);
   const [leftPath, setLeftPath] = useState('');
@@ -14,6 +18,7 @@ function App() {
 
   useEffect(() => {
     loadConfig();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadConfig = async () => {
@@ -25,10 +30,10 @@ function App() {
     }
   };
 
-  const handleTokenSubmit = (newToken) => {
+  const handleTokenSubmit = useCallback((newToken) => {
     setToken(newToken);
     setShowTokenModal(false);
-  };
+  }, []);
 
   if (!config) {
     return (
@@ -54,7 +59,7 @@ function App() {
           onPathChange={setLeftPath}
           config={config}
           token={token}
-          isLocal={true}
+          isLocal
         />
         <div className="divider" />
         <FilePane
@@ -64,7 +69,6 @@ function App() {
           onPathChange={setRightPath}
           config={config}
           token={token}
-          isLocal={false}
         />
       </div>
 
@@ -78,6 +82,12 @@ function App() {
   );
 }
 
+/**
+ * Modal for entering authentication token.
+ * @param {Object} props
+ * @param {Function} props.onSubmit - Callback when token is submitted
+ * @param {Function} props.onClose - Callback to close modal
+ */
 function TokenModal({ onSubmit, onClose }) {
   const [tokenValue, setTokenValue] = useState('');
 

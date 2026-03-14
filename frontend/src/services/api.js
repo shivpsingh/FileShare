@@ -1,6 +1,13 @@
 import axios from 'axios';
 
-// Dynamically determine backend URL based on current browser URL
+// Constants
+const DEFAULT_BACKEND_PORT = 5001;
+const DEFAULT_TIMEOUT = 30000;
+
+/**
+ * Dynamically determine backend URL based on current browser URL.
+ * @returns {string} The API base URL
+ */
 const getApiBaseUrl = () => {
   // Allow override via environment variable
   if (import.meta.env.VITE_API_URL) {
@@ -8,8 +15,7 @@ const getApiBaseUrl = () => {
   }
 
   const hostname = window.location.hostname;
-  const backendPort = 5001;
-  console.log(`http://${hostname}:${backendPort}/api`);
+  const backendPort = DEFAULT_BACKEND_PORT;
 
   // If accessing via localhost, use relative path to leverage Vite proxy in dev mode
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
@@ -26,26 +32,30 @@ const API_BASE_URL = getApiBaseUrl();
 
 const client = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: DEFAULT_TIMEOUT,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
+/**
+ * API client for FileShare backend operations.
+ */
 export const api = {
-  // Health check
+  /**
+   * Health check endpoint.
+   * @returns {Promise<Object>} Server health and configuration
+   */
   async getHealth() {
     const { data } = await client.get('/health');
     return data;
   },
 
-  // Get system information
-  async getSystemInfo() {
-    const { data } = await client.get('/system-info');
-    return data;
-  },
-
-  // File operations
+  /**
+   * List files in a directory.
+   * @param {string} path - Directory path
+   * @returns {Promise<Object>} List of files and directories
+   */
   async listFiles(path = '') {
     const { data } = await client.get('/files', {
       params: { path },
@@ -53,7 +63,15 @@ export const api = {
     return data;
   },
 
-  async uploadFile(file, path = '', token = '') {
+  /**
+   * Upload a file to the server.
+   * @param {File} file - File object to upload
+   * @param {string} path - Destination path
+   * @param {string} token - Authentication token
+   * @param {Function} onProgress - Optional callback for upload progress (0-100)
+   * @returns {Promise<Object>} Upload result
+   */
+  async uploadFile(file, path = '', token = '', onProgress = null) {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('path', path);
@@ -64,32 +82,42 @@ export const api = {
         'Content-Type': 'multipart/form-data',
       },
       onUploadProgress: (progressEvent) => {
-        const percentCompleted = Math.round(
-          (progressEvent.loaded * 100) / progressEvent.total
-        );
-        // You can emit this via event emitter if needed
-        console.log(`Upload progress: ${percentCompleted}%`);
+        if (onProgress && progressEvent.total) {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          onProgress(percentCompleted);
+        }
       },
     });
 
     return data;
   },
 
+  /**
+   * Get download URL for a file.
+   * @param {string} path - File path
+   * @returns {string} Download URL
+   */
   getDownloadUrl(path) {
     const hostname = window.location.hostname;
-    const backendPort = 5001;
     
     // Use absolute URL with same logic as getApiBaseUrl
     let baseUrl;
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
       baseUrl = '/api';
     } else {
-      baseUrl = `http://${hostname}:${backendPort}/api`;
+      baseUrl = `http://${hostname}:${DEFAULT_BACKEND_PORT}/api`;
     }
     
     return `${baseUrl}/download?path=${encodeURIComponent(path)}`;
   },
 
+  /**
+   * Create a new folder.
+   * @param {string} name - Folder name
+   * @param {string} path - Parent directory path
+   * @param {string} token - Authentication token
+   * @returns {Promise<Object>} Creation result
+   */
   async createFolder(name, path = '', token = '') {
     const { data } = await client.post('/create-folder', {
       name,
@@ -99,6 +127,12 @@ export const api = {
     return data;
   },
 
+  /**
+   * Delete files or folders.
+   * @param {string[]} items - Array of paths to delete
+   * @param {string} token - Authentication token
+   * @returns {Promise<Object>} Deletion result
+   */
   async deleteItems(items, token = '') {
     const { data } = await client.post('/delete', {
       items,
@@ -107,10 +141,49 @@ export const api = {
     return data;
   },
 
+  /**
+   * Rename a file or folder.
+   * @param {string} oldPath - Current path
+   * @param {string} newName - New name
+   * @param {string} token - Authentication token
+   * @returns {Promise<Object>} Rename result
+   */
   async renameItem(oldPath, newName, token = '') {
     const { data } = await client.post('/rename', {
       old_path: oldPath,
       new_name: newName,
+      token,
+    });
+    return data;
+  },
+
+  /**
+   * Move files or folders to a different directory.
+   * @param {string[]} items - Array of paths to move
+   * @param {string} destPath - Destination directory path
+   * @param {string} token - Authentication token
+   * @returns {Promise<Object>} Move result
+   */
+  async moveItems(items, destPath, token = '') {
+    const { data } = await client.post('/move', {
+      items,
+      dest_path: destPath,
+      token,
+    });
+    return data;
+  },
+
+  /**
+   * Copy files or folders to a different directory.
+   * @param {string[]} items - Array of paths to copy
+   * @param {string} destPath - Destination directory path
+   * @param {string} token - Authentication token
+   * @returns {Promise<Object>} Copy result
+   */
+  async copyItems(items, destPath, token = '') {
+    const { data } = await client.post('/copy', {
+      items,
+      dest_path: destPath,
       token,
     });
     return data;
