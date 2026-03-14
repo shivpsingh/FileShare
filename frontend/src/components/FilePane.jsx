@@ -22,6 +22,7 @@ import {
   EyeOff,
   ArrowUp,
   ArrowDown,
+  Lock,
 } from 'lucide-react';
 import { api } from '../services/api';
 import './FilePane.css';
@@ -89,6 +90,11 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
   };
 
   const handleFileClick = (file, e) => {
+    // Prevent interaction with restricted files/directories
+    if (file.restricted) {
+      return;
+    }
+    
     if (file.is_dir) {
       const newPath = currentPath ? `${currentPath}/${file.name}` : file.name;
       handleNavigate(newPath);
@@ -98,6 +104,12 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
   };
 
   const toggleSelection = (name) => {
+    // Find the file to check if it's restricted
+    const file = files.find(f => f.name === name);
+    if (file && file.restricted) {
+      return; // Don't allow selection of restricted items
+    }
+    
     const newSelected = new Set(selected);
     if (newSelected.has(name)) {
       newSelected.delete(name);
@@ -269,6 +281,9 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
   };
 
   const getFileIcon = (file) => {
+    // Show lock icon for restricted items
+    if (file.restricted) return Lock;
+    
     if (file.is_dir) return FILE_ICONS.folder;
     
     const type = file.type?.toLowerCase() || '';
@@ -564,10 +579,11 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
                 <th style={{ width: '40px' }}>
                   <input
                     type="checkbox"
-                    checked={selected.size === visibleFiles.length && visibleFiles.length > 0}
+                    checked={selected.size > 0 && selected.size === visibleFiles.filter(f => !f.restricted).length && visibleFiles.filter(f => !f.restricted).length > 0}
                     onChange={(e) => {
                       if (e.target.checked) {
-                        setSelected(new Set(visibleFiles.map(f => f.name)));
+                        // Only select non-restricted files
+                        setSelected(new Set(visibleFiles.filter(f => !f.restricted).map(f => f.name)));
                       } else {
                         setSelected(new Set());
                       }
@@ -603,17 +619,20 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
             <tbody>
               {sortedFiles.map((file) => {
                 const IconComponent = getFileIcon(file);
+                const isRestricted = file.restricted;
                 return (
                   <tr
                     key={file.name}
-                    className={`file-row ${selected.has(file.name) ? 'selected' : ''}`}
+                    className={`file-row ${selected.has(file.name) ? 'selected' : ''} ${isRestricted ? 'file-row-restricted' : ''}`}
                     onClick={(e) => handleFileClick(file, e)}
+                    style={isRestricted ? { cursor: 'not-allowed' } : {}}
                   >
                     <td onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selected.has(file.name)}
                         onChange={() => toggleSelection(file.name)}
+                        disabled={isRestricted}
                       />
                     </td>
                     <td>

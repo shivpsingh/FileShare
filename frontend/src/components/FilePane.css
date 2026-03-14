@@ -171,6 +171,33 @@
   background: var(--selected);
 }
 
+.file-row-restricted {
+  opacity: 0.5;
+  cursor: not-allowed !important;
+}
+
+.file-row-restricted:hover {
+  background: transparent !important;
+}
+
+.file-row-restricted td {
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.file-row-restricted .file-name svg {
+  color: #ff9500;
+}
+
+.file-row-restricted td:first-child {
+  pointer-events: auto;
+}
+
+.file-row-restricted input[type="checkbox"] {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .file-name {
   display: flex;
   align-items: center;

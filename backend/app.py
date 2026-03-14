@@ -382,6 +382,7 @@ def get_file_info(path: Path) -> dict:
         "size_h": "--" if is_dir else human_size(stat.st_size),
         "modified": int(stat.st_mtime),
         "permissions": oct(stat.st_mode)[-3:],
+        "restricted": is_path_restricted(path),
     }
 
 
@@ -404,9 +405,7 @@ def list_directory(dir_path: Path, show_hidden: bool = False) -> list:
             # Filter hidden files based on parameter
             if not show_hidden and p.name.startswith("."):
                 continue
-            # Filter restricted directories from listing
-            if is_path_restricted(p):
-                continue
+            # Include restricted directories in listing (they will be marked as restricted)
             items.append(get_file_info(p))
     except PermissionError:
         abort(403, description="Permission denied")
