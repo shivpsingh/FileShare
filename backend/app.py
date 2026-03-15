@@ -8,10 +8,12 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
+import zipfile
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from flask_cors import CORS
 
 # Get the project root directory (parent of backend/)
@@ -505,12 +507,28 @@ def upload_file():
         abort(400, description="No file provided")
 
     subpath = request.form.get("path", "").strip()
-    target_dir = safe_path(subpath)
+    relative_path = request.form.get("relative_path", "").strip()
+    
+    # If relative_path is provided, combine it with subpath to support folder uploads
+    if relative_path:
+        # Normalize relative_path (replace backslashes with forward slashes)
+        relative_path = relative_path.replace("\\", "/")
+        full_subpath = os.path.join(subpath, relative_path) if subpath else relative_path
+        target_dir = safe_path(full_subpath)
+        # Extract just the filename from the uploaded file (it might contain path separators)
+        filename = os.path.basename(uploaded_file.filename)
+        # Validate the basename doesn't have path traversal attempts
+        if filename in ("", ".", "..") or "\\" in filename:
+            abort(400, description="Invalid filename")
+    else:
+        target_dir = safe_path(subpath)
+        # For regular uploads, use safe_filename validation
+        filename = safe_filename(uploaded_file.filename)
 
+    # Create all necessary parent directories
     if not target_dir.exists():
         target_dir.mkdir(parents=True, exist_ok=True)
 
-    filename = safe_filename(uploaded_file.filename)
     dest = target_dir / filename
 
     # Handle duplicate filenames
@@ -552,6 +570,85 @@ def download_file():
         abort(403, description="Access to hidden files is not allowed")
 
     return send_from_directory(file_path.parent, file_path.name, as_attachment=True)
+
+
+@app.route("/api/download-folder", methods=["GET"])
+def download_folder():
+    """Download a folder as a ZIP archive."""
+    subpath = request.args.get("path", "").strip()
+    if not subpath:
+        abort(400, description="No folder path provided")
+
+    folder_path = safe_path(subpath)
+
+    if not folder_path.exists():
+        abort(404, description="Folder not found")
+    
+    if not folder_path.is_dir():
+        abort(400, description="Path is not a folder")
+
+    # Check if path contains hidden components when ALLOW_SHOW_HIDDEN is disabled
+    if not ALLOW_SHOW_HIDDEN and contains_hidden_component(folder_path):
+        abort(403, description="Access to hidden folders is not allowed")
+
+    # Check if path is in a restricted directory
+    if is_path_restricted(folder_path):
+        abort(403, description="Cannot download restricted folders")
+
+    # Create a temporary ZIP file
+    try:
+        # Create temp file in the system temp directory
+        temp_fd, temp_zip_path = tempfile.mkstemp(suffix='.zip', prefix='fileshare_')
+        os.close(temp_fd)  # Close the file descriptor, we'll use the path
+        
+        # Create ZIP archive
+        with zipfile.ZipFile(temp_zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+            # Walk through the directory and add all files
+            for root, dirs, files in os.walk(folder_path):
+                # Filter out hidden files/folders if needed
+                if not ALLOW_SHOW_HIDDEN:
+                    # Remove hidden directories from traversal
+                    dirs[:] = [d for d in dirs if not d.startswith('.')]
+                    # Filter out hidden files
+                    files = [f for f in files if not f.startswith('.')]
+                
+                for file in files:
+                    file_path = Path(root) / file
+                    # Calculate the archive name (relative to the folder being zipped)
+                    arcname = file_path.relative_to(folder_path.parent)
+                    zipf.write(file_path, arcname)
+        
+        # Get a clean folder name for the download
+        folder_name = folder_path.name
+        download_name = f"{folder_name}.zip"
+        
+        # Send the file and schedule cleanup
+        response = send_file(
+            temp_zip_path,
+            mimetype='application/zip',
+            as_attachment=True,
+            download_name=download_name
+        )
+        
+        # Add a callback to clean up the temp file after sending
+        @response.call_on_close
+        def cleanup():
+            try:
+                if os.path.exists(temp_zip_path):
+                    os.unlink(temp_zip_path)
+            except Exception as e:
+                print(f"Error cleaning up temp file: {e}")
+        
+        return response
+        
+    except Exception as e:
+        # Clean up temp file on error
+        try:
+            if 'temp_zip_path' in locals() and os.path.exists(temp_zip_path):
+                os.unlink(temp_zip_path)
+        except:
+            pass
+        abort(500, description=f"Error creating ZIP archive: {str(e)}")
 
 
 @app.route("/api/create-folder", methods=["POST"])
@@ -602,15 +699,6 @@ def delete_items():
     for item_path in items:
         try:
             full_path = safe_path(item_path)
-            # Check if source contains hidden components when ALLOW_SHOW_HIDDEN is disabled
-            if not ALLOW_SHOW_HIDDEN and contains_hidden_component(source):
-                errors.append(
-                    {
-                        "path": item_path,
-                        "error": "Cannot move hidden files (access restricted)",
-                    }
-                )
-                continue
             # Check if path contains hidden components when ALLOW_SHOW_HIDDEN is disabled
             if not ALLOW_SHOW_HIDDEN and contains_hidden_component(full_path):
                 errors.append(

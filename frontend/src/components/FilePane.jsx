@@ -64,6 +64,7 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState('asc');
   const fileInputRef = useRef(null);
+  const folderInputRef = useRef(null);
 
   useEffect(() => {
     loadFiles();
@@ -155,6 +156,57 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
     }
   };
 
+  const handleFolderUpload = async (e) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setLoading(true);
+    const fileArray = Array.from(files);
+    
+    // Extract file list with relative paths
+    const fileList = fileArray.map(file => {
+      // Get the relative path from the webkitRelativePath
+      // webkitRelativePath includes the folder name, e.g., "MyFolder/subfolder/file.txt"
+      const fullPath = file.webkitRelativePath || file.name;
+      // Remove the first component (the selected folder name) to get relative path
+      const pathParts = fullPath.split('/');
+      const relativePath = pathParts.length > 1 ? pathParts.slice(0, -1).join('/') : '';
+      
+      return {
+        file,
+        relativePath,
+      };
+    });
+
+    try {
+      const result = await api.uploadFolder(fileList, currentPath, token, (progress, completed, total, fileName) => {
+        setUploadProgress({
+          fileName: fileName,
+          fileIndex: completed,
+          totalFiles: total,
+          progress: progress,
+        });
+      });
+
+      if (result.errors.length > 0) {
+        setError(`Uploaded ${result.completedFiles - result.errors.length}/${result.totalFiles} files. ${result.errors.length} failed.`);
+      } else {
+        setError(null);
+      }
+      
+      await loadFiles();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+      setUploadProgress(null);
+      // Reset the file input
+      if (folderInputRef.current) {
+        folderInputRef.current.value = '';
+      }
+    }
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
     setDragOver(false);
@@ -196,26 +248,26 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
 
   const handleDownload = (file) => {
     const fullPath = currentPath ? `${currentPath}/${file.name}` : file.name;
-    const url = api.getDownloadUrl(fullPath);
+    const url = file.is_dir ? api.getFolderDownloadUrl(fullPath) : api.getDownloadUrl(fullPath);
     window.open(url, '_blank');
   };
 
   const handleDownloadSelected = () => {
     if (selected.size === 0) return;
     
-    // Get selected files (not folders)
-    const selectedFiles = files.filter(f => selected.has(f.name) && !f.is_dir);
+    // Download each selected item (both files and folders)
+    const selectedItems = files.filter(f => selected.has(f.name));
     
-    // Download each file
-    selectedFiles.forEach(file => {
-      handleDownload(file);
+    selectedItems.forEach(item => {
+      handleDownload(item);
     });
   };
 
-  // Check if any selected items are downloadable (files only)
+  // Check if any selected items are downloadable (files or folders)
   const hasDownloadableSelection = () => {
     if (selected.size === 0) return false;
-    return files.some(f => selected.has(f.name) && !f.is_dir);
+    // Allow download of both files and folders
+    return selected.size > 0;
   };
 
   const handleRename = async (newName) => {
@@ -415,6 +467,15 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
         </button>
         <button
           className="btn btn-header"
+          onClick={() => folderInputRef.current?.click()}
+          disabled={loading}
+          title="Upload folder"
+        >
+          <FolderPlus size={16} />
+          <Upload size={12} style={{ marginLeft: '-4px', marginTop: '-6px' }} />
+        </button>
+        <button
+          className="btn btn-header"
           onClick={() => setShowNewFolder(true)}
           disabled={loading}
           title="Create new folder"
@@ -441,7 +502,7 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
           className="btn btn-header"
           onClick={handleDownloadSelected}
           disabled={loading || !hasDownloadableSelection()}
-          title={hasDownloadableSelection() ? `Download ${files.filter(f => selected.has(f.name) && !f.is_dir).length} file(s)` : 'Select files to download'}
+          title={hasDownloadableSelection() ? `Download ${selected.size} item(s)` : 'Select items to download'}
         >
           <Download size={16} />
         </button>
@@ -656,6 +717,16 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
         multiple
         style={{ display: 'none' }}
         onChange={(e) => handleUpload(Array.from(e.target.files))}
+      />
+
+      <input
+        ref={folderInputRef}
+        type="file"
+        webkitdirectory="true"
+        directory="true"
+        multiple
+        style={{ display: 'none' }}
+        onChange={handleFolderUpload}
       />
 
       {showNewFolder && (

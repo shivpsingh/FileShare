@@ -70,13 +70,15 @@ export const api = {
    * @param {string} path - Destination path
    * @param {string} token - Authentication token
    * @param {Function} onProgress - Optional callback for upload progress (0-100)
+   * @param {string} relativePath - Optional relative path within the destination (for folder uploads)
    * @returns {Promise<Object>} Upload result
    */
-  async uploadFile(file, path = '', token = '', onProgress = null) {
+  async uploadFile(file, path = '', token = '', onProgress = null, relativePath = '') {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('path', path);
     if (token) formData.append('token', token);
+    if (relativePath) formData.append('relative_path', relativePath);
 
     const { data } = await client.post('/upload', formData, {
       headers: {
@@ -91,6 +93,47 @@ export const api = {
     });
 
     return data;
+  },
+
+  /**
+   * Upload multiple files (for folder upload support).
+   * @param {Array<{file: File, relativePath: string}>} fileList - Array of files with their relative paths
+   * @param {string} path - Destination path
+   * @param {string} token - Authentication token
+   * @param {Function} onProgress - Optional callback for overall progress (0-100)
+   * @returns {Promise<Object>} Upload result with success/error details
+   */
+  async uploadFolder(fileList, path = '', token = '', onProgress = null) {
+    const totalFiles = fileList.length;
+    let completedFiles = 0;
+    const errors = [];
+
+    for (const { file, relativePath } of fileList) {
+      try {
+        await this.uploadFile(file, path, token, null, relativePath);
+        completedFiles++;
+        
+        if (onProgress) {
+          const percentCompleted = Math.round((completedFiles / totalFiles) * 100);
+          onProgress(percentCompleted, completedFiles, totalFiles, file.name);
+        }
+      } catch (error) {
+        errors.push({ file: file.name, error: error.message });
+        completedFiles++; // Still count as processed
+        
+        if (onProgress) {
+          const percentCompleted = Math.round((completedFiles / totalFiles) * 100);
+          onProgress(percentCompleted, completedFiles, totalFiles, file.name);
+        }
+      }
+    }
+
+    return {
+      success: errors.length === 0,
+      totalFiles,
+      completedFiles,
+      errors,
+    };
   },
 
   /**
@@ -110,6 +153,25 @@ export const api = {
     }
     
     return `${baseUrl}/download?path=${encodeURIComponent(path)}`;
+  },
+
+  /**
+   * Get download URL for a folder (as ZIP).
+   * @param {string} path - Folder path
+   * @returns {string} Download URL
+   */
+  getFolderDownloadUrl(path) {
+    const hostname = window.location.hostname;
+    
+    // Use absolute URL with same logic as getApiBaseUrl
+    let baseUrl;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      baseUrl = '/api';
+    } else {
+      baseUrl = `http://${hostname}:${DEFAULT_BACKEND_PORT}/api`;
+    }
+    
+    return `${baseUrl}/download-folder?path=${encodeURIComponent(path)}`;
   },
 
   /**
