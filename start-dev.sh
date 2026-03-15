@@ -64,7 +64,7 @@ trap cleanup INT TERM
 # Start backend in background
 cd ../backend
 source .venv/bin/activate
-python app.py &
+python -m src.app &
 BACKEND_PID=$!
 
 # Start frontend in background

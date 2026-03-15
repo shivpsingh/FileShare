@@ -50,7 +50,7 @@ echo.
 REM Start backend in background
 cd ..\backend
 call .venv\Scripts\activate
-start /B python app.py
+start /B python -m src.app
 
 REM Start frontend (runs in foreground)
 cd ..\frontend

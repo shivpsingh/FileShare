@@ -1,5 +1,21 @@
 import axios from 'axios';
 
+/**
+ * API Service for FileShare Backend
+ * 
+ * Provides a comprehensive client for all backend file operations including:
+ * - File and folder listing
+ * - File upload (single, multiple, and folder upload support)
+ * - File and folder download
+ * - File operations: create, delete, rename, move, copy
+ * 
+ * The service automatically handles:
+ * - Dynamic base URL determination (localhost vs IP access)
+ * - Authentication token injection
+ * - Upload progress tracking
+ * - Error handling and user-friendly error messages
+ */
+
 // Constants
 const DEFAULT_BACKEND_PORT = 5001;
 const DEFAULT_TIMEOUT = 30000;
@@ -29,6 +45,21 @@ const getApiBaseUrl = () => {
 };
 
 const API_BASE_URL = getApiBaseUrl();
+
+/**
+ * Helper to get the base URL for constructing download URLs.
+ * Uses same logic as getApiBaseUrl but as a function so URLs are dynamic.
+ * @returns {string} The API base URL
+ */
+const getBaseUrlForDownloads = () => {
+  const hostname = window.location.hostname;
+  
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return '/api';
+  }
+  
+  return `http://${hostname}:${DEFAULT_BACKEND_PORT}/api`;
+};
 
 const client = axios.create({
   baseURL: API_BASE_URL,
@@ -142,17 +173,7 @@ export const api = {
    * @returns {string} Download URL
    */
   getDownloadUrl(path) {
-    const hostname = window.location.hostname;
-    
-    // Use absolute URL with same logic as getApiBaseUrl
-    let baseUrl;
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      baseUrl = '/api';
-    } else {
-      baseUrl = `http://${hostname}:${DEFAULT_BACKEND_PORT}/api`;
-    }
-    
-    return `${baseUrl}/download?path=${encodeURIComponent(path)}`;
+    return `${getBaseUrlForDownloads()}/download?path=${encodeURIComponent(path)}`;
   },
 
   /**
@@ -161,17 +182,7 @@ export const api = {
    * @returns {string} Download URL
    */
   getFolderDownloadUrl(path) {
-    const hostname = window.location.hostname;
-    
-    // Use absolute URL with same logic as getApiBaseUrl
-    let baseUrl;
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      baseUrl = '/api';
-    } else {
-      baseUrl = `http://${hostname}:${DEFAULT_BACKEND_PORT}/api`;
-    }
-    
-    return `${baseUrl}/download-folder?path=${encodeURIComponent(path)}`;
+    return `${getBaseUrlForDownloads()}/download-folder?path=${encodeURIComponent(path)}`;
   },
 
   /**
@@ -254,15 +265,23 @@ export const api = {
 };
 
 // Error handling interceptor
+// Transforms API errors into user-friendly messages
+// Handles three types of errors:
+// 1. Response errors (4xx, 5xx) - extracts error message from response
+// 2. Request errors (no response) - indicates connectivity issue
+// 3. Setup errors - generic error message
 client.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response) {
+      // Server responded with error status
       const message = error.response.data?.error || error.message;
       throw new Error(message);
     } else if (error.request) {
+      // Request made but no response received
       throw new Error('No response from server. Please check your connection.');
     } else {
+      // Error setting up request
       throw new Error(error.message);
     }
   }

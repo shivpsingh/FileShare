@@ -27,21 +27,58 @@ A professional file sharing application with a clean, WinSCP-inspired interface.
 
 ## 🏗️ Architecture
 
+## 🏗️ Architecture
+
 ```
 FileShare/
 ├── backend/          # Flask REST API
-│   ├── app.py       # Main API server
-│   └── requirements.txt
+│   ├── app.py       # Main API server with all endpoints
+│   ├── requirements.txt  # Python dependencies
+│   └── pyproject.toml    # Python tooling config (Black, isort)
 ├── frontend/         # React Application
 │   ├── src/
 │   │   ├── components/    # React components
+│   │   │   ├── FilePane.jsx   # Main file browser interface
+│   │   │   ├── Header.jsx     # Application header
+│   │   │   └── Toolbar.jsx    # Authentication toolbar
 │   │   ├── services/      # API client
-│   │   ├── App.jsx        # Main app
+│   │   │   └── api.js         # Backend API communication
+│   │   ├── App.jsx        # Main app component
+│   │   ├── App.css        # Application styles
 │   │   └── main.jsx       # Entry point
-│   ├── package.json
-│   └── vite.config.js
-└── shared/          # File storage directory
+│   ├── package.json       # Node.js dependencies
+│   └── vite.config.js     # Vite build configuration
+├── shared/          # Default file storage directory
+├── docs/            # Additional documentation
+│   ├── ARCHITECTURE.md    # Detailed architecture
+│   ├── MIGRATION.md       # Migration guide
+│   └── QUICKSTART.md      # Quick start guide
+├── .env.example     # Backend config template
+├── start-dev.sh     # Unix development startup script
+├── start-dev.bat    # Windows development startup script
+└── README.md        # This file
 ```
+
+### Architecture Overview
+
+**Backend (Flask)**
+- RESTful API design with JSON responses
+- Secure file operations with path traversal protection
+- Configurable permissions and restrictions
+- Optional token-based authentication
+- CORS support for cross-origin requests
+
+**Frontend (React + Vite)**
+- Modern component-based architecture
+- Dynamic API URL detection
+- Real-time upload progress tracking
+- Responsive and mobile-friendly design
+- Drag-and-drop file upload support
+
+**Communication**
+- HTTP REST API (JSON)
+- FormData for file uploads
+- Direct file downloads via URL
 
 ## 🚀 Quick Start
 
@@ -241,16 +278,97 @@ ipconfig
 
 ## 🛠️ Development
 
-### Backend API Endpoints
+### Backend API Documentation
 
+#### Core Endpoints
+
+**Health Check**
 ```
-GET  /api/health              - Health check and config
-GET  /api/files?path=<path>   - List files in directory
-POST /api/upload              - Upload file
-GET  /api/download?path=<path> - Download file
-POST /api/create-folder       - Create new folder
-POST /api/delete              - Delete files/folders
-POST /api/rename              - Rename file/folder
+GET /api/health
+Returns server status and configuration
+Response: { status, share_dir, max_upload_mb, allow_delete, allow_rename, 
+           allow_move, allow_copy, allow_show_hidden, token_required, ip, port }
+```
+
+**File Listing**
+```
+GET /api/files?path=<path>&show_hidden=<bool>
+List files and directories at the specified path
+Query Parameters:
+  - path: Directory path (optional, default: root)
+  - show_hidden: Show hidden files (optional, default: false)
+Response: { success, path, files[], parent }
+```
+
+**File Upload**
+```
+POST /api/upload
+Content-Type: multipart/form-data
+Upload a file to the server
+Form Data:
+  - file: File to upload (required)
+  - path: Destination directory (optional)
+  - relative_path: Relative path for folder uploads (optional)
+  - token: Auth token if required (optional)
+Response: { success, filename, path }
+```
+
+**File Download**
+```
+GET /api/download?path=<path>
+Download a file
+Query Parameters:
+  - path: File path (required)
+Returns: File as attachment
+```
+
+**Folder Download**
+```
+GET /api/download-folder?path=<path>
+Download a folder as ZIP archive
+Query Parameters:
+  - path: Folder path (required)
+Returns: ZIP file containing folder contents
+```
+
+**Create Folder**
+```
+POST /api/create-folder
+Create a new directory
+JSON Body: { name, path, token }
+Response: { success, name, path }
+```
+
+**Delete Items**
+```
+POST /api/delete
+Delete files or folders (requires ALLOW_DELETE=1)
+JSON Body: { items[], token }
+Response: { success, deleted[], errors[] }
+```
+
+**Rename Item**
+```
+POST /api/rename
+Rename a file or folder (requires ALLOW_RENAME=1)
+JSON Body: { old_path, new_name, token }
+Response: { success, new_path }
+```
+
+**Move Items**
+```
+POST /api/move
+Move files/folders to different directory (requires ALLOW_MOVE=1)
+JSON Body: { items[], dest_path, token }
+Response: { success, moved[], errors[] }
+```
+
+**Copy Items**
+```
+POST /api/copy
+Copy files/folders to different directory (requires ALLOW_COPY=1)
+JSON Body: { items[], dest_path, token }
+Response: { success, copied[], errors[] }
 ```
 
 ### Frontend Components

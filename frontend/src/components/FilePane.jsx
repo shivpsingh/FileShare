@@ -39,14 +39,28 @@ const FILE_ICONS = {
 };
 
 /**
- * FilePane component for displaying and managing files.
+ * FilePane Component
  * 
+ * The main file browser interface providing comprehensive file management capabilities.
+ * 
+ * Features:
+ * - File/folder listing with sorting and filtering
+ * - Drag-and-drop file upload
+ * - Single and batch file operations (upload, download, delete, rename, move, copy)
+ * - Folder upload support with directory structure preservation
+ * - Breadcrumb navigation
+ * - Selection management with checkbox support
+ * - Hidden file toggle
+ * - Upload progress tracking
+ * - Restricted file/folder handling
+ * 
+ * @component
  * @param {Object} props
  * @param {string} props.currentPath - Current directory path
  * @param {Function} props.onPathChange - Callback when path changes
  * @param {Object} props.config - Backend configuration
  * @param {string} props.token - Authentication token
- * @param {Function} props.onRenderActions - Callback to render action buttons
+ * @param {Function} props.onRenderActions - Callback to render action buttons in header
  */
 function FilePane({ currentPath, onPathChange, config, token, onRenderActions }) {
   const [files, setFiles] = useState([]);
@@ -163,7 +177,8 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
     setLoading(true);
     const fileArray = Array.from(files);
     
-    // Extract file list with relative paths
+    // Extract file list with relative paths for folder structure preservation
+    // webkitRelativePath provides the full path from the selected folder
     const fileList = fileArray.map(file => {
       // Get the relative path from the webkitRelativePath
       // webkitRelativePath includes the folder name, e.g., "MyFolder/subfolder/file.txt"
@@ -368,6 +383,7 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
     const diffMs = now - date;
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
     
+    // Smart date formatting based on recency
     // If today, show time
     if (diffDays === 0) {
       return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -415,6 +431,7 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
   const visibleFiles = files;
 
   // Sort files based on current sort column and order
+  // Folders are always kept at the top when sorting by name
   const sortedFiles = [...visibleFiles].sort((a, b) => {
     let aVal, bVal;
 
