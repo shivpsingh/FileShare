@@ -39,7 +39,7 @@ ALLOW_DELETE = os.environ.get("ALLOW_DELETE", "1") == "1"
 ALLOW_RENAME = os.environ.get("ALLOW_RENAME", "0") == "1"
 ALLOW_MOVE = os.environ.get("ALLOW_MOVE", "0") == "1"
 ALLOW_COPY = os.environ.get("ALLOW_COPY", "0") == "1"
-ALLOW_SHOW_HIDDEN = os.environ.get("ALLOW_SHOW_HIDDEN", "1") == "1"
+ALLOW_SHOW_HIDDEN = os.environ.get("ALLOW_SHOW_HIDDEN", "0") == "1"
 TOKEN = os.environ.get("FILESHARE_TOKEN", "")
 PORT = int(os.environ.get("PORT", "5001"))
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
@@ -160,6 +160,29 @@ def is_path_restricted(path: Path) -> bool:
             # path is not under this restricted directory
             continue
 
+    return False
+
+
+def contains_hidden_component(path: Path) -> bool:
+    """Check if a path contains any hidden file or directory component.
+
+    Args:
+        path: Path to check.
+
+    Returns:
+        bool: True if path contains any component starting with '.', False otherwise.
+    """
+    # Check all parts of the path relative to SHARE_DIR
+    try:
+        rel_path = path.relative_to(SHARE_DIR)
+        # Check each part of the relative path
+        for part in rel_path.parts:
+            if part.startswith('.'):
+                return True
+    except ValueError:
+        # path is not under SHARE_DIR, shouldn't happen due to safe_path check
+        pass
+    
     return False
 
 
@@ -373,6 +396,9 @@ def get_file_info(path: Path) -> dict:
     """
     stat = path.stat()
     is_dir = path.is_dir()
+    
+    # Mark as restricted if in restricted directory OR if it's a hidden file
+    is_restricted = is_path_restricted(path) or path.name.startswith('.')
 
     return {
         "name": path.name,
@@ -382,7 +408,7 @@ def get_file_info(path: Path) -> dict:
         "size_h": "--" if is_dir else human_size(stat.st_size),
         "modified": int(stat.st_mtime),
         "permissions": oct(stat.st_mode)[-3:],
-        "restricted": is_path_restricted(path),
+        "restricted": is_restricted,
     }
 
 
@@ -444,6 +470,7 @@ def list_files():
     """List files and folders in a directory."""
     subpath = request.args.get("path", "").strip()
     show_hidden = request.args.get("show_hidden", "false").lower() == "true"
+    
     dir_path = safe_path(subpath)
 
     if not dir_path.exists():
@@ -520,6 +547,10 @@ def download_file():
     if not file_path.exists() or not file_path.is_file():
         abort(404, description="File not found")
 
+    # Check if path contains hidden components when ALLOW_SHOW_HIDDEN is disabled
+    if not ALLOW_SHOW_HIDDEN and contains_hidden_component(file_path):
+        abort(403, description="Access to hidden files is not allowed")
+
     return send_from_directory(file_path.parent, file_path.name, as_attachment=True)
 
 
@@ -571,6 +602,24 @@ def delete_items():
     for item_path in items:
         try:
             full_path = safe_path(item_path)
+            # Check if source contains hidden components when ALLOW_SHOW_HIDDEN is disabled
+            if not ALLOW_SHOW_HIDDEN and contains_hidden_component(source):
+                errors.append(
+                    {
+                        "path": item_path,
+                        "error": "Cannot move hidden files (access restricted)",
+                    }
+                )
+                continue
+            # Check if path contains hidden components when ALLOW_SHOW_HIDDEN is disabled
+            if not ALLOW_SHOW_HIDDEN and contains_hidden_component(full_path):
+                errors.append(
+                    {
+                        "path": item_path,
+                        "error": "Cannot delete hidden files (access restricted)",
+                    }
+                )
+                continue
 
             # Check if path is in a restricted directory
             if is_path_restricted(full_path):
@@ -621,6 +670,14 @@ def rename_item():
     source = safe_path(old_path)
     if not source.exists():
         abort(404, description="Item not found")
+
+    # Check if source contains hidden components when ALLOW_SHOW_HIDDEN is disabled
+    if not ALLOW_SHOW_HIDDEN and contains_hidden_component(source):
+        abort(403, description="Cannot rename hidden files (access restricted)")
+
+    # Check if new name is hidden when ALLOW_SHOW_HIDDEN is disabled
+    if not ALLOW_SHOW_HIDDEN and new_name.startswith('.'):
+        abort(403, description="Cannot rename to hidden files (access restricted)")
 
     # Check if source is in a restricted directory
     if is_path_restricted(source):
@@ -746,6 +803,16 @@ def copy_items():
             source = safe_path(item_path)
             if not source.exists():
                 errors.append({"path": item_path, "error": "Not found"})
+                continue
+
+            # Check if source contains hidden components when ALLOW_SHOW_HIDDEN is disabled
+            if not ALLOW_SHOW_HIDDEN and contains_hidden_component(source):
+                errors.append(
+                    {
+                        "path": item_path,
+                        "error": "Cannot copy hidden files (access restricted)",
+                    }
+                )
                 continue
 
             # Check if source is in a restricted directory

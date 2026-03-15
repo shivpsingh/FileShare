@@ -129,6 +129,17 @@ MAX_UPLOAD_MB=1000
 # Allow file deletion (1=enabled, 0=disabled, default: 1)
 ALLOW_DELETE=1
 
+# Allow file rename (1=enabled, 0=disabled, default: 0)
+ALLOW_RENAME=0
+
+# Allow file move (1=enabled, 0=disabled, default: 0)
+ALLOW_MOVE=0
+
+# Allow file copy (1=enabled, 0=disabled, default: 0)
+ALLOW_COPY=0
+
+# Allow showing hidden files (1=visible by default, 0=hidden by default)\n# Users can always toggle from UI. When shown, hidden files appear as restricted with lock icon.\nALLOW_SHOW_HIDDEN=0
+
 # Authentication token (optional, leave empty to disable)
 FILESHARE_TOKEN=your-secret-token
 
@@ -136,6 +147,11 @@ FILESHARE_TOKEN=your-secret-token
 # For production, specify exact origins (comma-separated)
 CORS_ORIGINS=*
 # Example: CORS_ORIGINS=http://localhost:3000,http://192.168.1.100:3000
+
+# Restricted directories (semicolon-separated, optional)
+# Files in these directories cannot be modified or deleted
+RESTRICTED_DIRS=
+# Example: RESTRICTED_DIRS=shared/readonly;shared/protected
 ```
 
 Alternatively, set environment variables directly:

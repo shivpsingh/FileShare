@@ -60,7 +60,7 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
   const [showCopyModal, setShowCopyModal] = useState(false);
   const [renameItem, setRenameItem] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(null);
-  const [showHidden, setShowHidden] = useState(false);
+  const [showHidden, setShowHidden] = useState(config.allow_show_hidden || false);
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState('asc');
   const fileInputRef = useRef(null);
@@ -429,16 +429,14 @@ function FilePane({ currentPath, onPathChange, config, token, onRenderActions })
         >
           <RefreshCw size={16} className={loading ? 'spinning' : ''} />
         </button>
-        {config.allow_show_hidden && (
-          <button
-            className={`btn btn-header ${showHidden ? 'btn-active' : ''}`}
-            onClick={() => setShowHidden(!showHidden)}
-            disabled={loading}
-            title={showHidden ? 'Hide hidden files' : 'Show hidden files'}
-          >
-            {showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
-          </button>
-        )}
+        <button
+          className={`btn btn-header ${showHidden ? 'btn-active' : ''}`}
+          onClick={() => setShowHidden(!showHidden)}
+          disabled={loading}
+          title={showHidden ? 'Hide hidden files' : 'Show hidden files'}
+        >
+          {showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
+        </button>
         <button
           className="btn btn-header"
           onClick={handleDownloadSelected}
