@@ -262,6 +262,47 @@ export const api = {
     });
     return data;
   },
+
+  /**
+   * List all gists.
+   * @param {string} token - Authentication token
+   * @returns {Promise<Object>} List of gists
+   */
+  async listGists(token = '') {
+    const { data } = await client.get('/gists', {
+      params: token ? { token } : {},
+    });
+    return data;
+  },
+
+  /**
+   * Create a new gist.
+   * @param {Object} gistData - Gist data
+   * @param {string} gistData.title - Gist title
+   * @param {string} gistData.content - Gist content
+   * @param {string} token - Authentication token
+   * @returns {Promise<Object>} Created gist
+   */
+  async createGist(gistData, token = '') {
+    const { data } = await client.post('/gists', {
+      ...gistData,
+      token,
+    });
+    return data;
+  },
+
+  /**
+   * Delete a gist by ID.
+   * @param {string} gistId - Gist ID
+   * @param {string} token - Authentication token
+   * @returns {Promise<Object>} Deletion result
+   */
+  async deleteGist(gistId, token = '') {
+    const { data } = await client.delete(`/gists/${gistId}`, {
+      params: token ? { token } : {},
+    });
+    return data;
+  },
 };
 
 // Error handling interceptor

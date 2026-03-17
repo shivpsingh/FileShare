@@ -1,0 +1,498 @@
+.gists-container {
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.gist-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Loading */
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 1rem;
+}
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: var(--text-secondary);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-state svg {
+  color: var(--border);
+  margin-bottom: 1rem;
+}
+
+.empty-state h2 {
+  margin: 1rem 0 0.5rem;
+  color: var(--text);
+}
+
+.empty-state p {
+  margin-bottom: 2rem;
+}
+
+/* Gists List - Table View */
+.gists-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin: 1rem;
+}
+
+.gists-list-header {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: white;
+}
+
+.gists-list-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--text);
+}
+
+.gists-table-container {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.gists-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.gists-table thead {
+  background: var(--bg-main);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.gists-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.gists-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.2s;
+}
+
+.gists-table th.sortable:hover {
+  background: var(--hover);
+}
+
+.gists-table th .th-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.gists-table th .th-content svg {
+  flex-shrink: 0;
+  transition: color 0.2s, opacity 0.2s, transform 0.2s;
+}
+
+.gists-table th .th-content .sort-icon-active {
+  color: var(--primary);
+  opacity: 1;
+}
+
+.gists-table th .th-content .sort-icon-active.rotate-180 {
+  transform: rotate(180deg);
+}
+
+.gists-table th .th-content .sort-icon-inactive {
+  color: var(--text-secondary);
+  opacity: 0.3;
+}
+
+.gists-table th.sortable:hover .sort-icon-inactive {
+  opacity: 0.6;
+}
+
+.gists-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.gist-row {
+  transition: background 0.2s;
+}
+
+.gist-row:hover {
+  background: var(--hover);
+}
+
+.gist-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.gist-title svg {
+  color: var(--primary);
+  flex-shrink: 0;
+  min-width: 16px;
+}
+
+.gist-title span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gist-preview {
+  color: var(--text);
+  font-size: 13px;
+  font-family: 'Courier New', monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+.gist-date {
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.gist-actions-cell {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-icon-table {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-icon-table:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Gist Editor - Full Screen Overlay */
+.gist-editor-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1.5rem;
+  animation: fadeIn 0.2s;
+}
+
+.gist-editor-overlay.fullscreen {
+  padding: 0;
+}
+
+.gist-editor-overlay.fullscreen .gist-editor {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 0;
+}
+
+.gist-editor {
+  background: var(--bg);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  width: 95%;
+  max-width: 1600px;
+  height: 92vh;
+  display: flex;
+  flex-direction: column;
+  animation: slideUp 0.3s;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gist-editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-main);
+  flex-shrink: 0;
+}
+
+.gist-editor-header h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.2rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.gist-editor-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.form-group-compact {
+  padding: 1rem 1.5rem;
+  flex-shrink: 0;
+}
+
+.title-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: inherit;
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color 0.2s ease;
+}
+
+.title-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.title-input::placeholder {
+  color: var(--text-secondary);
+  font-weight: normal;
+}
+
+.form-group-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0 1.5rem 0.5rem;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.content-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  font-family: 'Courier New', Consolas, Monaco, monospace;
+  background: var(--bg);
+  color: var(--text);
+  resize: none;
+  transition: border-color 0.2s ease;
+}
+
+.content-textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.content-textarea::placeholder {
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 0.75rem 1.5rem 1rem;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Gist View */
+.gist-view {
+  background: var(--bg-panel);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 1rem;
+  box-shadow: var(--shadow);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.gist-view-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+.gist-view-content {
+  padding: 2rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.gist-view-content h2 {
+  margin: 0 0 1rem;
+  color: var(--text);
+}
+
+.gist-meta {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.gist-meta span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gist-code {
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.5rem;
+  overflow-x: auto;
+  font-family: 'Courier New', Consolas, Monaco, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+/* Button Styles */
+.btn-primary {
+  background: var(--primary);
+  color: white;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: white;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #dc2626;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .gists-list {
+    margin: 0.5rem;
+  }
+
+  .gist-editor-overlay {
+    padding: 0;
+  }
+
+  .gist-editor {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    border-radius: 0;
+  }
+
+  .gists-table th,
+  .gists-table td {
+    padding: 8px;
+    font-size: 12px;
+  }
+
+  .gist-preview {
+    max-width: 150px;
+  }
+}

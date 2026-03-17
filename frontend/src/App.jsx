@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import FilePane from './components/FilePane';
 import Toolbar from './components/Toolbar';
+import Gists from './components/Gists';
 import { api } from './services/api';
 import './App.css';
 
@@ -52,13 +54,30 @@ function App() {
         onTokenClick={() => setShowTokenModal(true)}
       />
       <div className="main-content">
-        <FilePane
-          currentPath={currentPath}
-          onPathChange={setCurrentPath}
-          config={config}
-          token={token}
-          onRenderActions={setFileActions}
-        />
+        <Routes>
+          <Route 
+            path="/" 
+            element={
+              <FilePane
+                currentPath={currentPath}
+                onPathChange={setCurrentPath}
+                config={config}
+                token={token}
+                onRenderActions={setFileActions}
+              />
+            } 
+          />
+          <Route 
+            path="/gists" 
+            element={
+              <Gists
+                config={config}
+                token={token}
+                onRenderActions={setFileActions}
+              />
+            } 
+          />
+        </Routes>
       </div>
 
       {showTokenModal && (

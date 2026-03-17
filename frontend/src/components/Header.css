@@ -2,6 +2,7 @@
   background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
   color: white;
   padding: 12px 24px;
+  min-height: 64px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -47,6 +48,27 @@
   flex-shrink: 0;
 }
 
+.btn-gists {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+}
+
+.btn-gists:hover {
+  background: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-1px);
+}
+
 .info-badge {
   background: rgba(255, 255, 255, 0.2);
   padding: 5px 10px;
@@ -59,6 +81,7 @@
 @media (max-width: 1200px) {
   .header {
     padding: 10px 16px;
+    min-height: 60px;
   }
   
   .header-left h1 {

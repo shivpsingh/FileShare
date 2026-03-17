@@ -7,6 +7,9 @@ import os
 import shutil
 import tempfile
 import zipfile
+import json
+import uuid
+from datetime import datetime
 from pathlib import Path
 
 from flask import Blueprint, abort, jsonify, request, send_file, send_from_directory
@@ -572,3 +575,116 @@ def copy_items():
             "errors": errors,
         }
     )
+
+
+# ============================================================================
+# Gists Management
+# ============================================================================
+
+# Path to store gists data
+GISTS_DIR = Config.SHARE_DIR / ".gists"
+GISTS_FILE = GISTS_DIR / "gists.json"
+
+
+def ensure_gists_storage():
+    """Ensure gists storage directory and file exist."""
+    GISTS_DIR.mkdir(exist_ok=True)
+    if not GISTS_FILE.exists():
+        GISTS_FILE.write_text("[]")
+
+
+def load_gists():
+    """Load gists from storage file."""
+    ensure_gists_storage()
+    try:
+        with open(GISTS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, FileNotFoundError):
+        return []
+
+
+def save_gists(gists):
+    """Save gists to storage file."""
+    ensure_gists_storage()
+    with open(GISTS_FILE, "w", encoding="utf-8") as f:
+        json.dump(gists, f, indent=2, ensure_ascii=False)
+
+
+@api.route("/gists", methods=["GET"])
+def list_gists():
+    """List all gists.
+    
+    Returns:
+        JSON with list of all gists sorted by creation date (newest first)
+    """
+    gists = load_gists()
+    # Sort by created_at descending (newest first)
+    gists.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+    return jsonify({"success": True, "gists": gists})
+
+
+@api.route("/gists", methods=["POST"])
+def create_gist():
+    """Create a new gist.
+    
+    Request JSON:
+        title: Gist title (required)
+        content: Gist content (required)
+        token: Authentication token if required (optional)
+    
+    Returns:
+        JSON with created gist details
+    """
+    require_token(request.json.get("token", ""))
+    
+    data = request.json
+    title = data.get("title", "").strip()
+    content = data.get("content", "").strip()
+    
+    if not title:
+        abort(400, description="Title is required")
+    
+    if not content:
+        abort(400, description="Content is required")
+    
+    gists = load_gists()
+    
+    new_gist = {
+        "id": str(uuid.uuid4()),
+        "title": title,
+        "content": content,
+        "created_at": datetime.utcnow().isoformat() + "Z",
+    }
+    
+    gists.append(new_gist)
+    save_gists(gists)
+    
+    return jsonify({"success": True, "gist": new_gist}), 201
+
+
+@api.route("/gists/<gist_id>", methods=["DELETE"])
+def delete_gist(gist_id):
+    """Delete a gist by ID.
+    
+    URL Parameters:
+        gist_id: The unique ID of the gist to delete
+    
+    Query Parameters:
+        token: Authentication token if required (optional)
+    
+    Returns:
+        JSON with success status
+    """
+    require_token(request.args.get("token", ""))
+    
+    gists = load_gists()
+    original_count = len(gists)
+    
+    gists = [g for g in gists if g.get("id") != gist_id]
+    
+    if len(gists) == original_count:
+        abort(404, description="Gist not found")
+    
+    save_gists(gists)
+    
+    return jsonify({"success": True, "message": "Gist deleted"})

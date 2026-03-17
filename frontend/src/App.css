@@ -93,6 +93,7 @@
   border-radius: 8px;
   font-size: 14px;
   font-weight: 500;
+  min-height: 36px;
   background: var(--bg-main);
   color: var(--text-primary);
   border: 1px solid var(--border);

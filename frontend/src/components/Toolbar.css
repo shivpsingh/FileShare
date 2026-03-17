@@ -2,6 +2,7 @@
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border);
   padding: 12px 24px;
+  min-height: 52px;
   display: flex;
   justify-content: space-between;
   align-items: center;

@@ -23,6 +23,9 @@ yarn.lock
 shared/*
 !shared/.gitkeep
 
+# Gists storage
+.gists/
+
 # Environment variables
 .env
 .env.local
